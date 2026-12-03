@@ -1,0 +1,11 @@
+# data stays on the laptop (GBs, and rebuildable with src/build_tables.py)
+data/
+*.sqlite
+*.jsonl.gz
+
+# local environment and clutter
+.venv/
+__pycache__/
+.ipynb_checkpoints/
+_archive/
+.vscode/

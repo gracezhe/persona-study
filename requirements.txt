@@ -1,0 +1,8 @@
+pandas
+numpy
+matplotlib
+scikit-learn
+ipykernel
+# optional
+duckdb                  # SQL over the full CSVs (notebook 01, section 8)
+sentence-transformers   # kmeans_baseline.py --embed st
