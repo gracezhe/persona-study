@@ -3,6 +3,7 @@ numpy
 matplotlib
 scikit-learn
 ipykernel
+nbclient                # src/run_notebooks.py
 # optional
 duckdb                  # SQL over the full CSVs (notebook 01, section 8)
 sentence-transformers   # kmeans_baseline.py --embed st
