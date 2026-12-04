@@ -7,3 +7,4 @@ nbclient                # src/run_notebooks.py
 # optional
 duckdb                  # SQL over the full CSVs (notebook 01, section 8)
 sentence-transformers   # kmeans_baseline.py --embed st
+modal                   # quail_personas.py (Quail runs on a Modal GPU)

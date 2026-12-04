@@ -1,0 +1,18 @@
+[
+  {"label": "bargain hunter",
+   "description": "Focuses on price, deals and value for money; often says items are cheap, overpriced or worth it."},
+  {"label": "brand loyalist",
+   "description": "Buys or praises the same brands repeatedly and compares products to brands they already trust."},
+  {"label": "ingredient-conscious",
+   "description": "Cares what products contain: natural, organic, fragrance-free, allergies, sensitive skin or harmful chemicals."},
+  {"label": "problem solver",
+   "description": "Buys to fix a specific problem such as acne, hair loss, dry skin or pain, and judges products by results."},
+  {"label": "beauty enthusiast",
+   "description": "Tries many makeup, nail or hair products and describes colour, finish, application or technique in detail."},
+  {"label": "tools and gadgets buyer",
+   "description": "Mostly buys devices such as trimmers, shavers, brushes or hair dryers, and reviews how well and how long they work."},
+  {"label": "quality critic",
+   "description": "Often gives low ratings and complains about defects, fakes, broken items, shipping or misleading listings."},
+  {"label": "casual reviewer",
+   "description": "Writes short, generic reviews with little detail about needs or preferences, such as 'great product' or 'works fine'."}
+]
