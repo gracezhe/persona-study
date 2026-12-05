@@ -154,13 +154,14 @@ class TableWriter:
 # ---------------------------------------------------------------- main
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--category", default="All_Beauty")
-    ap.add_argument("--min-reviews", type=int, default=5)
+    # defaults match notebook 00's settings (step 0)
+    ap.add_argument("--category", default="Beauty_and_Personal_Care")
+    ap.add_argument("--min-reviews", type=int, default=3)
     ap.add_argument("--max-history-reviews", type=int, default=40,
                     help="most recent N reviews go into a customer's history cell")
     ap.add_argument("--no-stars", action="store_true",
                     help="leave star ratings out of the history text")
-    ap.add_argument("--sample", type=int, default=1000, help="customers in the sample tables")
+    ap.add_argument("--sample", type=int, default=10_000, help="customers in the sample tables")
     ap.add_argument("--format", choices=["parquet", "csv"], default=None)
     ap.add_argument("--reviews", help="path to an already-downloaded reviews .jsonl.gz")
     ap.add_argument("--meta", help="path to an already-downloaded meta .jsonl.gz")
