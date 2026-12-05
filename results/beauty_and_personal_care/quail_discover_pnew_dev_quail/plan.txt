@@ -1,0 +1,21 @@
+DataFusion:
+ProjectionExec: expr=[id@0 as user_id, description@1 as description]
+  CooperativeExec
+    ModelRegionExec: calls=[ai_map], tables=[customers]
+
+model region:
+                                                   est. rows    rows      time   fresh tokens
+quail.ai_map                                                   7,000    29.9 s      2,310,120
+  backend=quail
+  keep_kv=False
+  model=qwen3-4b-fp8
+  batching=token_based_admission
+  output=description
+  aliases=['c']
+  expected_rows=7000.0
+  estimated_seconds=13.88160523234434
+  share_prefixes=True
+  max_answer_tokens=32
+  attention=unified
+  Scan: c                                              7,000   7,000   2.48 ms
+    tokens=1,779,537, mean_document_tokens=254.2
