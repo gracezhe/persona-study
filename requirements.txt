@@ -1,10 +1,14 @@
+# Python 3.12 (3.12.10, the last 3.12 with a Windows installer).
+# Version pins below are for Windows Smart App Control: newer builds of these
+# packages are blocked on this laptop (Code Integrity event 3077), older ones load.
 pandas
 numpy
 matplotlib
-scikit-learn
+scikit-learn==1.6.1     # 1.9.1 blocked (_weight_vector)
 ipykernel
 nbclient                # src/run_notebooks.py
 # optional
 duckdb                  # SQL over the full CSVs (notebook 01, section 8)
-sentence-transformers   # kmeans_baseline.py --embed st
+sentence-transformers<5 # kmeans_baseline.py --embed st
+transformers<5          # 5.x needs the `kernels` package, which is blocked (_rust)
 modal                   # quail_personas.py (Quail runs on a Modal GPU)
