@@ -12,3 +12,6 @@ __pycache__/
 .ipynb_checkpoints/
 _archive/
 .vscode/
+
+# pilots and setup checks (not part of the experiment)
+results/*/pilots/
