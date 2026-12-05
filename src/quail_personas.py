@@ -8,6 +8,7 @@ Run from the project folder (persona-study) with .venv active:
     modal run src/quail_personas.py --mode smoke
     modal run src/quail_personas.py --mode classify --role dev --sample 200   # cost check
     modal run src/quail_personas.py --mode discover --role dev                # Method 4, all dev
+    modal run src/quail_personas.py --mode group                              # Method 4, step 2
     modal run src/quail_personas.py --mode classify --role all
     modal run src/quail_personas.py --mode classify --role all --repeats 3    # Quail vs vLLM
     modal run src/quail_personas.py --mode classify --keep-tags               # extra: with tags
@@ -23,8 +24,12 @@ Modes:
     smoke     the README example on three made-up reviews. Checks that Modal and Quail work.
     classify  AI.CLASSIFY each customer into one persona from src/personas.json
               (the predefined method).
-    discover  AI.MAP a short free-text persona for each customer (the discovered method,
-              first half: group these phrases into labels by hand, then classify).
+    discover  AI.MAP a short free-text persona for each customer (Method 4, step 1).
+    group     Method 4, step 2: shuffle the dev phrases (--seed), cut them into batches of
+              --batch-size (500), AI.MAP each batch into 8-12 candidate personas, then one
+              AI.MAP merges all candidates into 8. Adds "Not enough evidence" with Method 3's
+              wording. Writes method4_quail_bottom-up/group_dev/personas.json, which
+              step 3 uses: --mode classify --method 4 --personas-json <that file>.
 
 Outputs go to results/<dataset>/<method folder>/<run folder>/:
 
@@ -85,6 +90,150 @@ DISCOVER = {
             "when buying. "
             "Do not name specific products or brands."),
 }
+
+# Method 4, step 2 (--mode group): turn the discover phrases into personas.
+# Step a: each batch of phrases -> 8 to 12 candidate personas. Step b: all candidates -> 8.
+# "Not enough evidence" is not asked for; it is added afterwards with the same wording as
+# Method 3 (src/personas.json), so Methods 3 and 4 offer the same abstain option.
+GROUP_BATCH = ("Each line above describes one Amazon beauty and personal care shopper. "
+               "Group these shoppers into 8 to 12 distinct shopper personas, based on what they "
+               "care about and their intent when buying. Write one line per persona, in the form "
+               "Name: description. Use a short, plain name and a one-sentence description. "
+               "Base the personas only on the lines above. Write nothing else.")
+# Merge prompt, by version (--merge-prompt). v1 (2026-12-05) asked for "at most 40 words" and
+# got descriptions of at most 11 words, much thinner than Method 3's LEK definitions. v2
+# (Grace, 2026-12-05) asks for 25 to 40 words, so both methods give the classifier similar detail.
+_MERGE = ("Each line above is a candidate shopper persona, found in a different random batch "
+          "of Amazon beauty and personal care shoppers. Many candidates overlap. Merge them "
+          "into exactly 8 distinct personas that together cover these shoppers. Write one "
+          "line per persona, in the form Name: description. Use a short, plain name and a "
+          "description of {length}. Do not include a persona for shoppers whose "
+          "reviews give too little information. Write nothing else.")
+GROUP_MERGE = {"v1": _MERGE.format(length="at most 40 words"),
+               "v2": _MERGE.format(length="25 to 40 words")}
+
+# Method 4, step 2, tree design (--mode tree; Grace, 2026-12-05). One SQL statement: the dev
+# phrases go into 16 batches, each batch gives exactly 10 personas, then pairs of lists are
+# merged round by round (16 -> 8 -> 4 -> 2 -> 1); the last merge gives exactly 8.
+# Only Quail's AI.MAP and SQL do the discovery and merging (no outside clustering).
+TREE_BATCHES = 16
+_FORMAT = ("Write each line as the persona's name, a colon, and a description of {words} "
+           "that says what this customer cares about, why they buy, and how they differ from the "
+           "other personas. Do not number the lines. Write nothing else.")
+TREE_FIND = ("Each line above describes one Amazon beauty and personal care customer: what they "
+             "care about and their intent when buying. Identify exactly 10 distinct customer "
+             "personas that together cover these customers. Each persona must describe a different "
+             "kind of customer. Do not include a persona for customers whose reviews give too little "
+             "information. Write exactly 10 lines, one per persona. "
+             + _FORMAT.format(words="20 to 40 words"))
+TREE_MERGE = ("Above are two lists of customer personas, List 1 and List 2, each found in a "
+              "different random group of Amazon beauty and personal care customers. Merge them into "
+              "exactly 10 distinct personas that together cover both lists, giving both lists equal "
+              "weight. Combine personas that describe the same kind of customer, and keep a persona "
+              "that appears in only one list if it is distinct from the others. Do not include a "
+              "persona for customers whose reviews give too little information. Write exactly 10 "
+              "lines, one per persona. " + _FORMAT.format(words="20 to 40 words"))
+TREE_FINAL = TREE_MERGE.replace("exactly 10", "exactly 8").replace("20 to 40 words", "25 to 40 words")
+
+
+TRACE_MARK = "### round "  # marks each list in the trace column: "### round 1, list 3"
+
+
+def build_tree_sql(table, n_batches=TREE_BATCHES):
+    """Return the one SQL statement for the tree merge, and its number of rounds.
+
+    Every CTE is read exactly once, so Quail runs each AI step once. (Reading a round twice,
+    e.g. with UNION ALL to return intermediate lists, made Quail recompute the whole chain
+    per branch: 15 AI steps instead of 5, checked with explain() on 2026-12-05.)
+    To keep the intermediate lists anyway, each round carries a `trace` column forward:
+    every earlier list, each headed "### round <k>, list <g>". The result is one row:
+    the final list and the full trace (parse_trace splits it).
+    """
+    rounds = n_batches.bit_length() - 1
+    assert 2 ** rounds == n_batches, "the number of batches must be a power of 2"
+    nl = "chr(10)"
+    ctes = [f"""docs AS (
+    SELECT p.batch AS grp, string_agg(p.phrase, {nl} ORDER BY p.id) AS doc
+    FROM {table} p GROUP BY p.batch
+)""", f"""r0 AS (
+    SELECT d.grp AS grp, AI.MAP(d.doc, {sql_text(TREE_FIND)}, 1024) AS list
+    FROM docs d
+)""", f"""t0 AS (
+    SELECT r.grp AS grp, r.list AS list,
+           concat('{TRACE_MARK}0, list ', r.grp, {nl}, r.list) AS trace
+    FROM r0 r
+)"""]
+    for k in range(1, rounds + 1):
+        prompt = TREE_FINAL if k == rounds else TREE_MERGE
+        ctes.append(f"""r{k}_in AS (
+    SELECT t.grp / 2 AS grp,
+           string_agg(concat('List ', t.grp % 2 + 1, ':', {nl}, t.list), {nl} || {nl} ORDER BY t.grp) AS doc,
+           string_agg(t.trace, {nl} || {nl} ORDER BY t.grp) AS trace
+    FROM t{k - 1} t GROUP BY t.grp / 2
+)""")
+        ctes.append(f"""r{k} AS (
+    SELECT i.grp AS grp, i.trace AS trace, AI.MAP(i.doc, {sql_text(prompt)}, 1024) AS list
+    FROM r{k}_in i
+)""")
+        ctes.append(f"""t{k} AS (
+    SELECT r.grp AS grp, r.list AS list,
+           concat(r.trace, {nl}, {nl}, '{TRACE_MARK}{k}, list ', r.grp, {nl}, r.list) AS trace
+    FROM r{k} r
+)""")
+    return ("WITH\n" + ",\n".join(ctes)
+            + f"\nSELECT t.list AS final_list, t.trace AS trace FROM t{rounds} t"), rounds
+
+
+def parse_trace(trace):
+    """Split the trace column into rows {round, grp, list}, in the order they were written."""
+    out = []
+    for block in trace.split(TRACE_MARK)[1:]:
+        head, _, body = block.partition("\n")
+        k, _, g = head.partition(", list ")
+        out.append({"round": int(k), "grp": int(g), "list": body.strip()})
+    return out
+
+
+def tree_batches(phrases, n_batches, seed):
+    """Shuffle (user_id, phrase) pairs with a seed (IDs sorted first) and deal them into
+    n_batches batches of equal size (+-1). Returns rows {id, batch, phrase}."""
+    pairs = sorted(phrases)
+    random.Random(seed).shuffle(pairs)
+    size, extra = divmod(len(pairs), n_batches)
+    rows, start = [], 0
+    for b in range(n_batches):
+        end = start + size + (b < extra)
+        rows += [{"id": u, "batch": b, "phrase": p} for u, p in pairs[start:end]]
+        start = end
+    return rows
+
+
+NOT_ENOUGH = "Not enough evidence"
+# "Name:" lines that are the model talking, not personas
+NOT_PERSONA = {"note", "notes", "summary", "persona", "personas", "name", "description"}
+PERSONA_LINE = re.compile(r"^[\s\-*\d.)#]*\**\s*([^:*]{2,60}?)\s*\**\s*:\s*\**\s*(.{10,})$")
+
+
+def parse_personas(text):
+    """Return [{label, description}] from 'Name: description' lines; other lines are skipped."""
+    out = []
+    for line in text.splitlines():
+        # the model sometimes writes "Name: Value Seekers: description"; drop the "Name:" part
+        line = re.sub(r"^[\s\-*\d.)#]*\**\s*(persona\s+)?name\s*\**\s*:\s*", "", line.strip(), flags=re.I)
+        m = PERSONA_LINE.match(line)
+        if m and m.group(1).strip().lower() not in NOT_PERSONA:
+            out.append({"label": m.group(1).strip(), "description": m.group(2).strip().strip("*")})
+    return out
+
+
+def make_batches(phrases, batch_size, seed):
+    """Shuffle (user_id, phrase) pairs with a fixed seed and cut them into batches.
+
+    Sorted by user_id first, so the same seed always gives the same batches.
+    """
+    pairs = sorted(phrases)
+    random.Random(seed).shuffle(pairs)
+    return [pairs[i:i + batch_size] for i in range(0, len(pairs), batch_size)]
 
 # ---------------------------------------------------------------- Modal setup
 app = modal.App("persona-study-quail")
@@ -199,6 +348,21 @@ def reconcile(rows, out):
 
 
 METHOD_FOLDERS = {3: "method3_quail_top-down", 4: "method4_quail_bottom-up"}
+LEK_PERSONAS = "src/personas.json"  # Method 3's list; also the source of the fixed 9th label
+
+
+def check_method4_personas(personas, path):
+    """Refuse a Method 4 personas file unless it is exactly 8 discovered personas followed by
+    the fixed "Not enough evidence" label, word for word as in Method 3."""
+    assert os.path.normpath(path) != os.path.normpath(LEK_PERSONAS), \
+        "--method 4 needs the discovered personas (--personas-json <tree folder>/personas.json), not the LEK list"
+    lek_nee = [p for p in json.load(open(LEK_PERSONAS, encoding="utf-8")) if p["label"] == NOT_ENOUGH]
+    found = [p for p in personas if p["label"].strip().lower() == NOT_ENOUGH.lower()]
+    discovered = [p for p in personas if p["label"].strip().lower() != NOT_ENOUGH.lower()]
+    assert len(found) == 1 and personas[-1] == lek_nee[0], \
+        f"{path}: the last entry must be '{NOT_ENOUGH}', identical to {LEK_PERSONAS}, and appear once"
+    assert len(discovered) == 8, f"{path}: needs exactly 8 discovered personas, has {len(discovered)}"
+    assert all(p["description"].strip() for p in discovered), f"{path}: a discovered persona has no description"
 
 
 def results_folder(customers_csv, mode, method, pilot):
@@ -218,7 +382,17 @@ def main(mode: str = "smoke", customers_csv: str = DEFAULT_CSV, role: str = "dev
          sample: int = 0, seed: int = 0, model: str = "qwen3-4b-fp8", backend: str = "quail",
          max_words: int = 3000, personas_json: str = "src/personas.json",
          keep_tags: bool = False, repeats: int = 0, prompt: str = "new", method: int = 3,
-         pilot: bool = False):
+         pilot: bool = False, batch_size: int = 500, merge_prompt: str = "v2",
+         merge_only: bool = False, tree_configs: str = "16:0,16:1,16:2,8:0,32:0",
+         explain_only: bool = False):
+    if mode == "tree":
+        configs = [tuple(int(x) for x in c.split(":")) for c in tree_configs.split(",")]
+        run_tree(customers_csv, model, configs, personas_json, pilot, explain_only)
+        return
+    if mode == "group":
+        run_group(customers_csv, model, batch_size, seed, personas_json, pilot,
+                  merge_prompt, merge_only)
+        return
     personas, n_cut = None, 0
     if mode == "smoke":
         table, rows = "reviews", [
@@ -234,6 +408,8 @@ def main(mode: str = "smoke", customers_csv: str = DEFAULT_CSV, role: str = "dev
             personas = json.load(open(personas_json, encoding="utf-8"))
             labels = [p["label"] for p in personas]
             assert len({l.lower() for l in labels}) == len(labels), "labels must differ by more than case"
+            if method == 4:
+                check_method4_personas(personas, personas_json)
     assert prompt in DISCOVER, f"--prompt must be one of {list(DISCOVER)}"
     sql = build_sql(mode, personas, TASK_WITH_TAGS if keep_tags else TASK, prompt)
 
@@ -327,3 +503,255 @@ def benchmark(rows, sql, table, model, repeats, folder, settings):
     with open(os.path.join(folder, "settings.json"), "w", encoding="utf-8") as f:
         json.dump(settings | {"order": order}, f, indent=2)
     print(f"wrote {folder}")
+
+
+def run_group(customers_csv, model, batch_size, seed, personas_json, pilot,
+              merge_prompt="v2", merge_only=False):
+    """Method 4, step 2: discover phrases (dev) -> candidate personas per batch -> 8 personas.
+
+    Reads method4_quail_bottom-up/discover_dev/assignments.csv and writes group_dev/:
+        batches.csv               step a: batch, customers, candidate lines as the model wrote them
+        candidates.csv            step a: every parsed candidate (batch, label, description)
+        report_step_a.json        step a: settings, prompt, checks, Quail's report
+        merge_output_<v>.txt      step b: the merge answer as written, per merge prompt version
+        personas_<v>.json         step b: the 8 merged personas + "Not enough evidence"
+        report_merge_<v>.json     step b: prompt, checks, Quail's report
+    --merge-only reruns step b from the saved candidates.csv (step a is not repeated).
+    Stops with an error (after saving) if the merge does not give exactly 8 distinct personas.
+    """
+    assert merge_prompt in GROUP_MERGE, f"--merge-prompt must be one of {list(GROUP_MERGE)}"
+    base = results_folder(customers_csv, "discover", 4, pilot)  # output; input is always the real discover_dev
+    folder = os.path.join(base, "group_dev")
+    os.makedirs(folder, exist_ok=True)
+
+    if merge_only:
+        with open(os.path.join(folder, "candidates.csv"), encoding="utf-8") as f:
+            candidates = list(csv.DictReader(f))
+        print(f"group (merge only): {len(candidates)} saved candidates from {folder}")
+    else:
+        with open(os.path.join(results_folder(customers_csv, "discover", 4, False), "discover_dev", "assignments.csv"), encoding="utf-8") as f:
+            phrases = [(r["user_id"], r["description"]) for r in csv.DictReader(f)]
+        split_csv = os.path.join(os.path.dirname(customers_csv), "split.csv")
+        dev = set(pick_ids(split_csv, "dev", 0, 0))
+        assert {u for u, _ in phrases} == dev, "discover_dev phrases are not exactly the dev customers"
+        batches = make_batches(phrases, batch_size, seed)
+        print(f"group: {len(phrases):,} dev phrases in {len(batches)} batches of up to {batch_size}")
+
+        # step a: candidates per batch, all batches in one query
+        rows = [{"id": f"batch{k:02d}", "text": "\n".join(p for _, p in b)} for k, b in enumerate(batches)]
+        sql_a = f"""
+            SELECT b.id AS batch, AI.MAP(b.text, {sql_text(GROUP_BATCH)}, 1024) AS candidates
+            FROM batches b"""
+        out_a, report_a, plan_a = run_on_gpu.remote(sql_a, rows, "batches", model, "quail")
+        reconcile(rows, [{"id": r["batch"]} for r in out_a])
+        out_a.sort(key=lambda r: r["batch"])
+        candidates = [dict(batch=r["batch"], **p) for r in out_a for p in parse_personas(r["candidates"] or "")]
+        per_batch = {r["batch"]: len(parse_personas(r["candidates"] or "")) for r in out_a}
+        print(f"step a: {len(candidates)} candidates; per batch {per_batch}")
+        write_csv(os.path.join(folder, "batches.csv"),
+                  [{"batch": r["batch"], "customers": len(b), "candidates": r["candidates"]}
+                   for r, b in zip(out_a, batches)])
+        write_csv(os.path.join(folder, "candidates.csv"), candidates, ["batch", "label", "description"])
+        checks_a = {"batches": len(batches), "batches_returned": len(out_a),
+                    "batches_with_8_to_12": sum(8 <= n <= 12 for n in per_batch.values()),
+                    "candidates": len(candidates)}
+        with open(os.path.join(folder, "report_step_a.json"), "w", encoding="utf-8") as f:
+            json.dump({"model": model, "batch_size": batch_size, "seed": seed, "checks": checks_a,
+                       "prompt_batch": GROUP_BATCH, "sql_batch": sql_a, "report_batch": report_a,
+                       "plan": plan_a}, f, indent=2)
+
+    # step b: merge all candidates into 8
+    merge_doc = "\n".join(f"{c['label']}: {c['description']}" for c in candidates)
+    sql_b = f"""
+            SELECT m.id AS id, AI.MAP(m.text, {sql_text(GROUP_MERGE[merge_prompt])}, 1024) AS personas
+            FROM merge m"""
+    out_b, report_b, plan_b = run_on_gpu.remote(sql_b, [{"id": "merge", "text": merge_doc}],
+                                                "merge", model, "quail")
+    merge_text = out_b[0]["personas"] or ""
+    merged = parse_personas(merge_text)
+
+    # checks, then save everything before deciding whether it passed
+    labels = [p["label"] for p in merged]
+    words = [len(p["description"].split()) for p in merged]
+    checks = {"candidates": len(candidates), "merged_personas": len(merged),
+              "labels_unique": len({l.lower() for l in labels}) == len(labels),
+              "description_words_min": min(words, default=0),
+              "description_words_max": max(words, default=0)}
+    not_enough = [p for p in json.load(open(personas_json, encoding="utf-8")) if p["label"] == NOT_ENOUGH]
+    assert len(not_enough) == 1, f"{personas_json} has no '{NOT_ENOUGH}' label to copy"
+    with open(os.path.join(folder, f"merge_output_{merge_prompt}.txt"), "w", encoding="utf-8") as f:
+        f.write(merge_text)
+    with open(os.path.join(folder, f"personas_{merge_prompt}.json"), "w", encoding="utf-8") as f:
+        json.dump(merged + not_enough, f, indent=2, ensure_ascii=False)
+    with open(os.path.join(folder, f"report_merge_{merge_prompt}.json"), "w", encoding="utf-8") as f:
+        json.dump({"model": model, "merge_prompt": merge_prompt, "checks": checks,
+                   "prompt_merge": GROUP_MERGE[merge_prompt], "sql_merge": sql_b,
+                   "report_merge": report_b, "plan": plan_b}, f, indent=2)
+
+    print(merge_text)
+    print(f"checks: {checks}")
+    print(f"wrote {folder} (merge prompt {merge_prompt})")
+    assert len(merged) == 8 and checks["labels_unique"], \
+        "merge did not give 8 distinct personas: read the merge output before using the personas file"
+
+
+@app.function(image=image, gpu="H100!", timeout=3 * 3600, memory=65_536,
+              volumes={"/root/.cache/huggingface": hf_cache, "/root/.cache/kernels": kernel_cache})
+def run_jobs_on_gpu(jobs, model, explain_only=False):
+    """Run several queries in one container (one model load). jobs: [{name, table, sql, rows}].
+
+    Returns per job: rows, Quail's report, estimated and measured plans, and the wall-clock
+    time of query.run() measured inside the container (so it excludes container start).
+    With explain_only, returns only the estimated plans (the model answers nothing).
+    """
+    import pyarrow as pa
+    import quail
+
+    t_boot = time.time()
+    out = {}
+    config = quail.EngineConfig(model=model, device="h100-sxm")
+    with quail.Session(config=config) as session:
+        for job in jobs:
+            rows = job["rows"]
+            data = pa.table({k: [r[k] for r in rows] for k in rows[0]})
+            session.register(job["table"], quail.DocumentProvider.from_table(data, id_col="id"))
+            query = session.sql(job["sql"])
+            res = {"plan_estimated": str(query.explain())}
+            if not explain_only:
+                t0 = time.time()
+                result = query.run()
+                res["query_wall_clock_s"] = time.time() - t0
+                res["rows"] = result.collect().to_pylist()
+                res["report"] = json.loads(json.dumps(result.report, default=str))
+                res["plan_measured"] = str(result.explain())
+            out[job["name"]] = res
+            print(f"{job['name']}: done", flush=True)
+    out["_session_s"] = time.time() - t_boot
+    hf_cache.commit()
+    kernel_cache.commit()
+    return out
+
+
+def region_costs(report):
+    """Return (regions [{region, wall_s, fresh_tokens, cached_tokens, usd}], totals dict).
+
+    Quail puts one report per AI region in report['regions'] when a query has several."""
+    regions = report.get("regions") or [report]
+    rows = [{"region": i, "wall_s": r.get("wall_s"), "boot_s": r.get("boot_s"),
+             "fresh_tokens": r.get("fresh_tokens"), "cached_tokens": r.get("cached_tokens"),
+             "usd": r.get("usd_per_query")} for i, r in enumerate(regions)]
+    total = {k: sum(r[k] or 0 for r in rows) for k in ("wall_s", "fresh_tokens", "cached_tokens", "usd")}
+    return rows, total
+
+
+def word_overlap(a, b):
+    """Share of distinct content words two descriptions have in common (Jaccard, 0 to 1)."""
+    stop = {"a", "an", "and", "the", "of", "to", "for", "in", "on", "with", "who", "their", "they",
+            "that", "this", "is", "are", "by", "from", "as", "at", "or", "but", "than", "over",
+            "customer", "customers", "shopper", "shoppers", "products", "product"}
+    wa = {w for w in re.findall(r"[a-z]+", a.lower()) if w not in stop}
+    wb = {w for w in re.findall(r"[a-z]+", b.lower()) if w not in stop}
+    return len(wa & wb) / len(wa | wb) if wa | wb else 0.0
+
+
+def run_tree(customers_csv, model, configs, personas_json, pilot, explain_only):
+    """Method 4, step 2 (tree design): one SQL statement per configuration, all in one container.
+
+    configs: [(batches, seed)], e.g. 16 batches with seeds 0, 1, 2 (sensitivity to which customers
+    share a batch) and 8 / 32 batches with seed 0 (sensitivity to batch size and tree depth).
+    Writes method4_quail_bottom-up/tree_dev_b<B>_seed<S>/ per configuration:
+        batches.csv     user_id, batch (which customers went into which batch)
+        rounds.csv      round, grp, list, n_parsed: every intermediate and final list
+        personas.json   final 8 personas + "Not enough evidence" (Method 3 wording)
+        report.json     SQL, prompts, checks, timings (end-to-end, per region), costs
+        plan.txt        estimated and measured plans
+    and tree_dev_summary.csv: one row per configuration with the checks and timings.
+    """
+    base = results_folder(customers_csv, "discover", 4, pilot)  # output; input is always the real discover_dev
+    with open(os.path.join(results_folder(customers_csv, "discover", 4, False), "discover_dev", "assignments.csv"), encoding="utf-8") as f:
+        phrases = [(r["user_id"], r["description"]) for r in csv.DictReader(f)]
+    dev = set(pick_ids(os.path.join(os.path.dirname(customers_csv), "split.csv"), "dev", 0, 0))
+    assert {u for u, _ in phrases} == dev, "discover_dev phrases are not exactly the dev customers"
+    not_enough = [p for p in json.load(open(personas_json, encoding="utf-8")) if p["label"] == NOT_ENOUGH]
+    assert len(not_enough) == 1, f"{personas_json} has no '{NOT_ENOUGH}' label to copy"
+
+    jobs = []
+    for b, s in configs:
+        table = f"phrases_b{b}_seed{s}"
+        sql, rounds = build_tree_sql(table, b)
+        jobs.append({"name": f"b{b}_seed{s}", "batches": b, "seed": s, "rounds": rounds,
+                     "table": table, "sql": sql, "rows": tree_batches(phrases, b, s)})
+    print(f"tree: {len(phrases):,} dev phrases; configurations (batches, seed): {configs}"
+          f"{' (explain only)' if explain_only else ''}")
+
+    t0 = time.time()
+    out = run_jobs_on_gpu.remote(jobs, model, explain_only)
+    round_trip_s = time.time() - t0
+
+    summary = []
+    for job in jobs:
+        res, rounds, n_batches = out[job["name"]], job["rounds"], job["batches"]
+        folder = os.path.join(base, f"tree_dev_{job['name']}" + ("_explain" if explain_only else ""))
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, "plan.txt"), "w", encoding="utf-8") as f:
+            f.write("estimated\n" + res["plan_estimated"] + "\n\nmeasured\n" + res.get("plan_measured", "") + "\n")
+        if explain_only:
+            print(f"{job['name']}: estimated plan in {folder}")
+            continue
+        write_csv(os.path.join(folder, "batches.csv"),
+                  [{"user_id": r["id"], "batch": r["batch"]} for r in job["rows"]])
+        assert len(res["rows"]) == 1, f"expected 1 result row, got {len(res['rows'])}"
+        lists = sorted(parse_trace(res["rows"][0]["trace"] or ""), key=lambda r: (r["round"], r["grp"]))
+        assert lists and lists[-1]["list"] == (res["rows"][0]["final_list"] or "").strip(), \
+            "the trace's last list is not the final list"
+        for r in lists:
+            r["n_parsed"] = len(parse_personas(r["list"] or ""))
+        write_csv(os.path.join(folder, "rounds.csv"), lists, ["round", "grp", "n_parsed", "list"])
+
+        final_rows = [r for r in lists if r["round"] == rounds]
+        merged = parse_personas(final_rows[0]["list"] or "") if len(final_rows) == 1 else []
+        labels = [p["label"] for p in merged]
+        words = [len(p["description"].split()) for p in merged]
+        overlaps = [word_overlap(a["description"], b["description"])
+                    for i, a in enumerate(merged) for b in merged[i + 1:]]
+        expected = {k: n_batches // 2 ** k for k in range(rounds + 1)}
+        got = {k: sum(r["round"] == k for r in lists) for k in range(rounds + 1)}
+        checks = {
+            "lists_per_round_expected": expected, "lists_per_round_returned": got,
+            "lists_with_10_parsed (rounds before final)":
+                sum(r["n_parsed"] == 10 for r in lists if r["round"] < rounds),
+            "final_personas": len(merged), "exactly_8": len(merged) == 8,
+            "labels_distinct": len({l.lower() for l in labels}) == len(labels),
+            "description_words_min": min(words, default=0), "description_words_max": max(words, default=0),
+            "descriptions_under_20_words": sum(w < 20 for w in words),
+            "max_description_overlap": round(max(overlaps, default=0), 2),
+            "pairs_overlap_over_0.5": sum(o > 0.5 for o in overlaps),
+        }
+        regions, totals = region_costs(res["report"])
+        timing = {"query_wall_clock_s": res["query_wall_clock_s"],
+                  "ai_wall_s_total": totals["wall_s"], "regions": regions,
+                  "inference_usd_total": totals["usd"],
+                  "fresh_tokens_total": totals["fresh_tokens"],
+                  "container_session_s_all_seeds": out["_session_s"],
+                  "modal_round_trip_s_all_seeds": round_trip_s}
+        with open(os.path.join(folder, "personas.json"), "w", encoding="utf-8") as f:
+            json.dump(merged + not_enough, f, indent=2, ensure_ascii=False)
+        with open(os.path.join(folder, "report.json"), "w", encoding="utf-8") as f:
+            json.dump({"model": model, "seed": job["seed"], "batches": n_batches,
+                       "rounds": rounds, "customers": len(job["rows"]), "checks": checks,
+                       "timing": timing, "prompts": {"find": TREE_FIND, "merge": TREE_MERGE,
+                                                     "final": TREE_FINAL},
+                       "sql": job["sql"], "quail_report": res["report"]}, f, indent=2)
+        ok = checks["exactly_8"] and checks["labels_distinct"]
+        summary.append({"config": job["name"], "batches": n_batches, "seed": job["seed"],
+                        "rounds": rounds, "customers_per_batch": f"{len(phrases) // n_batches}-{-(-len(phrases) // n_batches)}",
+                        "ok": ok, **{k: v for k, v in checks.items()
+                        if not isinstance(v, dict)}, "query_wall_clock_s": round(timing["query_wall_clock_s"], 2),
+                        "ai_wall_s_total": round(totals["wall_s"], 2),
+                        "inference_usd_total": round(totals["usd"], 5)})
+        print(f"\n{job['name']}: {'OK' if ok else 'CHECK FAILED'}  {checks}")
+        for p in merged:
+            print(f"  {p['label']}: {p['description']}")
+    if summary:
+        write_csv(os.path.join(base, "tree_dev_summary.csv"), summary)
+    print(f"\nModal round trip {round_trip_s:.0f} s; container session {out['_session_s']:.0f} s")
