@@ -65,9 +65,17 @@ TASK = ("Each document is one Amazon customer's beauty and personal care reviews
         "Choose the shopping persona that best describes this customer across all reviews.")
 TASK_WITH_TAGS = TASK.replace("oldest first. ",
                               "oldest first. Each review starts with [date | brand | price | stars]. ")
-DISCOVER = ("Read all of this customer's reviews. In one short phrase (at most 12 words), "
+# Discover instructions, by version (--prompt). "old" ran in the 2026-12-05 pilot; "new"
+# (Grace, 2026-12-05) adds buying intent and allows 15 words. Keep old ones for comparison.
+DISCOVER = {
+    "old": ("Read all of this customer's reviews. In one short phrase (at most 12 words), "
             "describe what kind of shopper they are: what they care about when buying. "
-            "Do not name specific products or brands.")
+            "Do not name specific products or brands."),
+    "new": ("Read all of this customer's reviews. In one short phrase (at most 15 words), "
+            "describe what kind of shopper they are: what they care about and their intent "
+            "when buying. "
+            "Do not name specific products or brands."),
+}
 
 # ---------------------------------------------------------------- Modal setup
 app = modal.App("persona-study-quail")
@@ -86,7 +94,7 @@ def sql_text(s):
     return "'" + s.replace("'", "''") + "'"
 
 
-def build_sql(mode, personas, task=TASK):
+def build_sql(mode, personas, task=TASK, prompt="new"):
     if mode == "smoke":
         return """
             SELECT r.id AS id, AI.CLASSIFY(r.body, ['praise', 'complaint']) AS kind
@@ -105,7 +113,7 @@ def build_sql(mode, personas, task=TASK):
             FROM customers c"""
     if mode == "discover":
         return f"""
-            SELECT c.id AS user_id, AI.MAP(c.history, {sql_text(DISCOVER)}, 32) AS description
+            SELECT c.id AS user_id, AI.MAP(c.history, {sql_text(DISCOVER[prompt])}, 32) AS description
             FROM customers c"""
     raise ValueError(f"unknown mode: {mode}")
 
@@ -185,7 +193,7 @@ def reconcile(rows, out):
 def main(mode: str = "smoke", customers_csv: str = DEFAULT_CSV, role: str = "dev",
          sample: int = 0, seed: int = 0, model: str = "qwen3-4b-fp8", backend: str = "quail",
          max_words: int = 3000, personas_json: str = "src/personas.json",
-         keep_tags: bool = False, repeats: int = 0):
+         keep_tags: bool = False, repeats: int = 0, prompt: str = "new"):
     personas, n_cut = None, 0
     if mode == "smoke":
         table, rows = "reviews", [
@@ -201,15 +209,18 @@ def main(mode: str = "smoke", customers_csv: str = DEFAULT_CSV, role: str = "dev
             personas = json.load(open(personas_json, encoding="utf-8"))
             labels = [p["label"] for p in personas]
             assert len({l.lower() for l in labels}) == len(labels), "labels must differ by more than case"
-    sql = build_sql(mode, personas, TASK_WITH_TAGS if keep_tags else TASK)
+    assert prompt in DISCOVER, f"--prompt must be one of {list(DISCOVER)}"
+    sql = build_sql(mode, personas, TASK_WITH_TAGS if keep_tags else TASK, prompt)
 
     dataset = "smoke" if mode == "smoke" else os.path.basename(os.path.dirname(os.path.abspath(customers_csv)))
-    name = f"quail_{mode}" + ("_tags" if keep_tags and mode != "smoke" else "")
+    name = f"quail_{mode}" + (f"_p{prompt}" if mode == "discover" else "") \
+        + ("_tags" if keep_tags and mode != "smoke" else "")
     if mode != "smoke":
         name += f"_{role}" + (f"_n{sample}" if sample else "")
     settings = {"mode": mode, "model": model, "role": role, "sample": sample, "seed": seed,
                 "rows_sent": len(rows), "histories_cut": n_cut, "max_words": max_words,
-                "keep_tags": keep_tags, "sql": sql, "personas": personas}
+                "keep_tags": keep_tags, "prompt": prompt if mode == "discover" else None,
+                "sql": sql, "personas": personas}
     print(f"{mode}: {len(rows):,} customers ({role}), model {model}, "
           f"tags {'kept' if keep_tags else 'removed'}")
 
