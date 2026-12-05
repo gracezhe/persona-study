@@ -1,0 +1,6 @@
+config,batches,seed,rounds,customers_per_batch,ok,lists_with_10_parsed (rounds before final),final_list_parsed,final_personas,exactly_8,labels_distinct,description_words_min,description_words_max,descriptions_outside_25_40_words,name_pairs_sharing_key_word,review_flag_shared_name_words,query_wall_clock_s,ai_wall_s_total,inference_usd_total,cached_tokens_total,steps_sharing_prefixes
+b16_seed2026,16,2026,4,437-438,True,30,8,8,True,True,26,46,1,[],False,47.99,10.58,0.01159,0,2
+b16_seed2027,16,2027,4,437-438,True,30,8,8,True,True,26,37,0,['Health-Conscious Caretaker / Family-Focused Caretaker'],True,11.0,10.88,0.01193,0,2
+b16_seed2028,16,2028,4,437-438,True,30,8,8,True,True,24,37,1,[],False,10.78,10.66,0.01169,0,3
+b8_seed2026,8,2026,3,875-875,True,14,8,8,True,True,26,45,3,[],False,9.36,9.26,0.01016,0,1
+b32_seed2026,32,2026,5,218-219,True,62,8,8,True,True,27,43,2,[],False,12.05,11.91,0.01306,0,2

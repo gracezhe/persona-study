@@ -1,0 +1,38 @@
+[
+  {
+    "label": "Affordability-Focused Practical Buyer",
+    "description": "This customer prioritizes cost-effective, practical solutions that meet daily needs without compromising on essential quality or performance, seeking value and reliability in everyday personal care products."
+  },
+  {
+    "label": "Value-Driven Quality Seeker",
+    "description": "This customer values durable, effective products that deliver consistent results, prioritizing reliability and safety over cost, and is drawn to brands that offer long-term quality and trustworthiness."
+  },
+  {
+    "label": "Skincare Connoisseur",
+    "description": "A Skincare Connoisseur seeks high-quality, lightweight products with added benefits, prioritizing effectiveness and skin health, and values formulations that enhance appearance while maintaining a gentle, reliable routine."
+  },
+  {
+    "label": "Eco-Conscious Natural Advocate",
+    "description": "Eco-Conscious Natural Advocate: Cares about sustainable, natural ingredients and environmentally responsible products, buying for effectiveness and ethical values, setting them apart with a commitment to both personal health and planetary well-being."
+  },
+  {
+    "label": "Travel-Friendly Convenience Seeker",
+    "description": "This customer values compact, portable products that are effective and easy to use for on-the-go care, prioritizing convenience and reliability over size or complexity. They seek solutions that fit their active lifestyle while ensuring consistent results without hassle."
+  },
+  {
+    "label": "Sensitive Skin Care Enthusiast",
+    "description": "This customer prioritizes gentle, non-irritating products for sensitive skin, seeking safety and health over trends or price, and is drawn to brands that prioritize soothing, effective, and chemical-free solutions for long-term skin wellness."
+  },
+  {
+    "label": "Trend-Aware Beauty Enthusiast",
+    "description": "This customer seeks stylish, innovative beauty products that align with current trends, valuing both cutting-edge design and proven effectiveness, setting them apart with a preference for forward-thinking, high-quality items that enhance their personal style and skincare routine."
+  },
+  {
+    "label": "Family-Oriented Care Provider",
+    "description": "Family-Oriented Care Providers prioritize safe, effective products suitable for all ages, seeking reliable solutions that work across different needs and ensure long-term care for their household. They value trust, safety, and consistency, setting them apart with a focus on family-friendly, durable, and versatile personal care choices."
+  },
+  {
+    "label": "Not enough evidence",
+    "description": "The reviews are too short or generic to show any shopping motive, for example only 'great product', 'works fine' or 'five stars'."
+  }
+]

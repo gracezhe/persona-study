@@ -1,0 +1,480 @@
+estimated
+ProjectionExec: expr=[column_0@0 as name, column_1@1 as short_description, description@3 as description, column_3@2 as trace]
+  CooperativeExec
+    ModelRegionExec: calls=[ai_map], tables=[n]
+      SharedInputExec: numbered
+        SharedInputExec
+          ProjectionExec: expr=[btrim(regexp_replace(split_part(line@0, :, 1), [*], , g)) as column_0, btrim(substr(line@0, CAST(strpos(line@0, :) AS Int64) + 1)) as column_1, concat(evidence@2, 
+
+Persona to describe: , CAST(line@0 AS LargeUtf8)) as column_2, trace@1 as column_3]
+            ProjectionExec: expr=[btrim(regexp_replace(__unnest_placeholder(string_to_array(t.list,chr(Int64(10))),depth=1)@0, ^[-*#0-9.) ]+, )) as line, trace@1 as trace, evidence@2 as evidence]
+              FilterExec: strpos(__unnest_placeholder(string_to_array(t.list,chr(Int64(10))),depth=1)@0, :) > 0
+                UnnestExec
+                  ProjectionExec: expr=[string_to_array(list@3, 
+) as __unnest_placeholder(string_to_array(t.list,chr(Int64(10)))), concat(trace@1, 
+
+### round 5, list , CAST(grp@0 AS LargeUtf8), 
+, CAST(list@3 AS LargeUtf8)) as trace, evidence@2 as evidence]
+                    ProjectionExec: expr=[column_0@0 as grp, column_2@1 as trace, column_3@2 as evidence, list@3 as list]
+                      ModelRegionExec: calls=[ai_map], tables=[i]
+                        SharedInputExec: numbered
+                          SharedInputExec
+                            ProjectionExec: expr=[t.grp / Int64(2)@0 as column_0, string_agg(concat(Utf8("List "),t.grp % Int64(2) + Int64(1),Utf8(":"),chr(Int64(10)),t.list),chr(Int64(10)) || chr(Int64(10))) ORDER BY [t.grp ASC NULLS LAST]@1 as column_1, string_agg(t.trace,chr(Int64(10)) || chr(Int64(10))) ORDER BY [t.grp ASC NULLS LAST]@2 as column_2, string_agg(t.evidence,chr(Int64(10))) ORDER BY [t.grp ASC NULLS LAST]@3 as column_3]
+                              AggregateExec: mode=FinalPartitioned, gby=[t.grp / Int64(2)@0 as t.grp / Int64(2)], aggr=[string_agg(concat(Utf8("List "), CAST(t.grp % Int64(2) + Int64(1) AS Utf8), Utf8(":
+"), t.list), 
+
+) ORDER BY [t.grp ASC NULLS LAST] as string_agg(concat(Utf8("List "),t.grp % Int64(2) + Int64(1),Utf8(":"),chr(Int64(10)),t.list),chr(Int64(10)) || chr(Int64(10))) ORDER BY [t.grp ASC NULLS LAST], string_agg(t.trace, 
+
+) ORDER BY [t.grp ASC NULLS LAST] as string_agg(t.trace,chr(Int64(10)) || chr(Int64(10))) ORDER BY [t.grp ASC NULLS LAST], string_agg(t.evidence, 
+) ORDER BY [t.grp ASC NULLS LAST] as string_agg(t.evidence,chr(Int64(10))) ORDER BY [t.grp ASC NULLS LAST]]
+                                RepartitionExec: partitioning=Hash([t.grp / Int64(2)@0], 17), input_partitions=1
+                                  AggregateExec: mode=Partial, gby=[grp@0 / 2 as t.grp / Int64(2)], aggr=[string_agg(concat(Utf8("List "), CAST(t.grp % Int64(2) + Int64(1) AS Utf8), Utf8(":
+"), t.list), 
+
+) ORDER BY [t.grp ASC NULLS LAST] as string_agg(concat(Utf8("List "),t.grp % Int64(2) + Int64(1),Utf8(":"),chr(Int64(10)),t.list),chr(Int64(10)) || chr(Int64(10))) ORDER BY [t.grp ASC NULLS LAST], string_agg(t.trace, 
+
+) ORDER BY [t.grp ASC NULLS LAST] as string_agg(t.trace,chr(Int64(10)) || chr(Int64(10))) ORDER BY [t.grp ASC NULLS LAST], string_agg(t.evidence, 
+) ORDER BY [t.grp ASC NULLS LAST] as string_agg(t.evidence,chr(Int64(10))) ORDER BY [t.grp ASC NULLS LAST]]
+                                    SortExec: expr=[grp@0 ASC NULLS LAST], preserve_partitioning=[true]
+                                      ProjectionExec: expr=[grp@0 as grp, list@3 as list, evidence@2 as evidence, concat(trace@1, 
+
+### round 4, list , CAST(grp@0 AS LargeUtf8), 
+, CAST(list@3 AS LargeUtf8)) as trace]
+                                        ProjectionExec: expr=[column_0@0 as grp, column_2@1 as trace, column_3@2 as evidence, list@3 as list]
+                                          ModelRegionExec: calls=[ai_map], tables=[i]
+                                            SharedInputExec: numbered
+                                              SharedInputExec
+                                                ProjectionExec: expr=[t.grp / Int64(2)@0 as column_0, string_agg(concat(Utf8("List "),t.grp % Int64(2) + Int64(1),Utf8(":"),chr(Int64(10)),t.list),chr(Int64(10)) || chr(Int64(10))) ORDER BY [t.grp ASC NULLS LAST]@1 as column_1, string_agg(t.trace,chr(Int64(10)) || chr(Int64(10))) ORDER BY [t.grp ASC NULLS LAST]@2 as column_2, string_agg(t.evidence,chr(Int64(10))) ORDER BY [t.grp ASC NULLS LAST]@3 as column_3]
+                                                  AggregateExec: mode=FinalPartitioned, gby=[t.grp / Int64(2)@0 as t.grp / Int64(2)], aggr=[string_agg(concat(Utf8("List "), CAST(t.grp % Int64(2) + Int64(1) AS Utf8), Utf8(":
+"), t.list), 
+
+) ORDER BY [t.grp ASC NULLS LAST] as string_agg(concat(Utf8("List "),t.grp % Int64(2) + Int64(1),Utf8(":"),chr(Int64(10)),t.list),chr(Int64(10)) || chr(Int64(10))) ORDER BY [t.grp ASC NULLS LAST], string_agg(t.trace, 
+
+) ORDER BY [t.grp ASC NULLS LAST] as string_agg(t.trace,chr(Int64(10)) || chr(Int64(10))) ORDER BY [t.grp ASC NULLS LAST], string_agg(t.evidence, 
+) ORDER BY [t.grp ASC NULLS LAST] as string_agg(t.evidence,chr(Int64(10))) ORDER BY [t.grp ASC NULLS LAST]]
+                                                    RepartitionExec: partitioning=Hash([t.grp / Int64(2)@0], 17), input_partitions=1
+                                                      AggregateExec: mode=Partial, gby=[grp@0 / 2 as t.grp / Int64(2)], aggr=[string_agg(concat(Utf8("List "), CAST(t.grp % Int64(2) + Int64(1) AS Utf8), Utf8(":
+"), t.list), 
+
+) ORDER BY [t.grp ASC NULLS LAST] as string_agg(concat(Utf8("List "),t.grp % Int64(2) + Int64(1),Utf8(":"),chr(Int64(10)),t.list),chr(Int64(10)) || chr(Int64(10))) ORDER BY [t.grp ASC NULLS LAST], string_agg(t.trace, 
+
+) ORDER BY [t.grp ASC NULLS LAST] as string_agg(t.trace,chr(Int64(10)) || chr(Int64(10))) ORDER BY [t.grp ASC NULLS LAST], string_agg(t.evidence, 
+) ORDER BY [t.grp ASC NULLS LAST] as string_agg(t.evidence,chr(Int64(10))) ORDER BY [t.grp ASC NULLS LAST]]
+                                                        SortExec: expr=[grp@0 ASC NULLS LAST], preserve_partitioning=[true]
+                                                          ProjectionExec: expr=[grp@0 as grp, list@3 as list, evidence@2 as evidence, concat(trace@1, 
+
+### round 3, list , CAST(grp@0 AS LargeUtf8), 
+, CAST(list@3 AS LargeUtf8)) as trace]
+                                                            ProjectionExec: expr=[column_0@0 as grp, column_2@1 as trace, column_3@2 as evidence, list@3 as list]
+                                                              ModelRegionExec: calls=[ai_map], tables=[i]
+                                                                SharedInputExec: numbered
+                                                                  SharedInputExec
+                                                                    ProjectionExec: expr=[t.grp / Int64(2)@0 as column_0, string_agg(concat(Utf8("List "),t.grp % Int64(2) + Int64(1),Utf8(":"),chr(Int64(10)),t.list),chr(Int64(10)) || chr(Int64(10))) ORDER BY [t.grp ASC NULLS LAST]@1 as column_1, string_agg(t.trace,chr(Int64(10)) || chr(Int64(10))) ORDER BY [t.grp ASC NULLS LAST]@2 as column_2, string_agg(t.evidence,chr(Int64(10))) ORDER BY [t.grp ASC NULLS LAST]@3 as column_3]
+                                                                      AggregateExec: mode=FinalPartitioned, gby=[t.grp / Int64(2)@0 as t.grp / Int64(2)], aggr=[string_agg(concat(Utf8("List "), CAST(t.grp % Int64(2) + Int64(1) AS Utf8), Utf8(":
+"), t.list), 
+
+) ORDER BY [t.grp ASC NULLS LAST] as string_agg(concat(Utf8("List "),t.grp % Int64(2) + Int64(1),Utf8(":"),chr(Int64(10)),t.list),chr(Int64(10)) || chr(Int64(10))) ORDER BY [t.grp ASC NULLS LAST], string_agg(t.trace, 
+
+) ORDER BY [t.grp ASC NULLS LAST] as string_agg(t.trace,chr(Int64(10)) || chr(Int64(10))) ORDER BY [t.grp ASC NULLS LAST], string_agg(t.evidence, 
+) ORDER BY [t.grp ASC NULLS LAST] as string_agg(t.evidence,chr(Int64(10))) ORDER BY [t.grp ASC NULLS LAST]]
+                                                                        RepartitionExec: partitioning=Hash([t.grp / Int64(2)@0], 17), input_partitions=1
+                                                                          AggregateExec: mode=Partial, gby=[grp@0 / 2 as t.grp / Int64(2)], aggr=[string_agg(concat(Utf8("List "), CAST(t.grp % Int64(2) + Int64(1) AS Utf8), Utf8(":
+"), t.list), 
+
+) ORDER BY [t.grp ASC NULLS LAST] as string_agg(concat(Utf8("List "),t.grp % Int64(2) + Int64(1),Utf8(":"),chr(Int64(10)),t.list),chr(Int64(10)) || chr(Int64(10))) ORDER BY [t.grp ASC NULLS LAST], string_agg(t.trace, 
+
+) ORDER BY [t.grp ASC NULLS LAST] as string_agg(t.trace,chr(Int64(10)) || chr(Int64(10))) ORDER BY [t.grp ASC NULLS LAST], string_agg(t.evidence, 
+) ORDER BY [t.grp ASC NULLS LAST] as string_agg(t.evidence,chr(Int64(10))) ORDER BY [t.grp ASC NULLS LAST]]
+                                                                            SortExec: expr=[grp@0 ASC NULLS LAST], preserve_partitioning=[true]
+                                                                              ProjectionExec: expr=[grp@0 as grp, list@3 as list, evidence@2 as evidence, concat(trace@1, 
+
+### round 2, list , CAST(grp@0 AS LargeUtf8), 
+, CAST(list@3 AS LargeUtf8)) as trace]
+                                                                                ProjectionExec: expr=[column_0@0 as grp, column_2@1 as trace, column_3@2 as evidence, list@3 as list]
+                                                                                  ModelRegionExec: calls=[ai_map], tables=[i]
+                                                                                    SharedInputExec: numbered
+                                                                                      SharedInputExec
+                                                                                        ProjectionExec: expr=[t.grp / Int64(2)@0 as column_0, string_agg(concat(Utf8("List "),t.grp % Int64(2) + Int64(1),Utf8(":"),chr(Int64(10)),t.list),chr(Int64(10)) || chr(Int64(10))) ORDER BY [t.grp ASC NULLS LAST]@1 as column_1, string_agg(t.trace,chr(Int64(10)) || chr(Int64(10))) ORDER BY [t.grp ASC NULLS LAST]@2 as column_2, string_agg(t.evidence,chr(Int64(10))) ORDER BY [t.grp ASC NULLS LAST]@3 as column_3]
+                                                                                          AggregateExec: mode=FinalPartitioned, gby=[t.grp / Int64(2)@0 as t.grp / Int64(2)], aggr=[string_agg(concat(Utf8("List "), CAST(t.grp % Int64(2) + Int64(1) AS Utf8), Utf8(":
+"), t.list), 
+
+) ORDER BY [t.grp ASC NULLS LAST] as string_agg(concat(Utf8("List "),t.grp % Int64(2) + Int64(1),Utf8(":"),chr(Int64(10)),t.list),chr(Int64(10)) || chr(Int64(10))) ORDER BY [t.grp ASC NULLS LAST], string_agg(t.trace, 
+
+) ORDER BY [t.grp ASC NULLS LAST] as string_agg(t.trace,chr(Int64(10)) || chr(Int64(10))) ORDER BY [t.grp ASC NULLS LAST], string_agg(t.evidence, 
+) ORDER BY [t.grp ASC NULLS LAST] as string_agg(t.evidence,chr(Int64(10))) ORDER BY [t.grp ASC NULLS LAST]]
+                                                                                            RepartitionExec: partitioning=Hash([t.grp / Int64(2)@0], 17), input_partitions=1
+                                                                                              AggregateExec: mode=Partial, gby=[grp@0 / 2 as t.grp / Int64(2)], aggr=[string_agg(concat(Utf8("List "), CAST(t.grp % Int64(2) + Int64(1) AS Utf8), Utf8(":
+"), t.list), 
+
+) ORDER BY [t.grp ASC NULLS LAST] as string_agg(concat(Utf8("List "),t.grp % Int64(2) + Int64(1),Utf8(":"),chr(Int64(10)),t.list),chr(Int64(10)) || chr(Int64(10))) ORDER BY [t.grp ASC NULLS LAST], string_agg(t.trace, 
+
+) ORDER BY [t.grp ASC NULLS LAST] as string_agg(t.trace,chr(Int64(10)) || chr(Int64(10))) ORDER BY [t.grp ASC NULLS LAST], string_agg(t.evidence, 
+) ORDER BY [t.grp ASC NULLS LAST] as string_agg(t.evidence,chr(Int64(10))) ORDER BY [t.grp ASC NULLS LAST]]
+                                                                                                SortExec: expr=[grp@0 ASC NULLS LAST], preserve_partitioning=[true]
+                                                                                                  ProjectionExec: expr=[grp@0 as grp, list@3 as list, evidence@2 as evidence, concat(trace@1, 
+
+### round 1, list , CAST(grp@0 AS LargeUtf8), 
+, CAST(list@3 AS LargeUtf8)) as trace]
+                                                                                                    ProjectionExec: expr=[column_0@0 as grp, column_2@1 as trace, column_3@2 as evidence, list@3 as list]
+                                                                                                      ModelRegionExec: calls=[ai_map], tables=[i]
+                                                                                                        SharedInputExec: numbered
+                                                                                                          SharedInputExec
+                                                                                                            ProjectionExec: expr=[t.grp / Int64(2)@0 as column_0, string_agg(concat(Utf8("List "),t.grp % Int64(2) + Int64(1),Utf8(":"),chr(Int64(10)),t.list),chr(Int64(10)) || chr(Int64(10))) ORDER BY [t.grp ASC NULLS LAST]@1 as column_1, string_agg(t.trace,chr(Int64(10)) || chr(Int64(10))) ORDER BY [t.grp ASC NULLS LAST]@2 as column_2, string_agg(t.evidence,chr(Int64(10))) ORDER BY [t.grp ASC NULLS LAST]@3 as column_3]
+                                                                                                              AggregateExec: mode=FinalPartitioned, gby=[t.grp / Int64(2)@0 as t.grp / Int64(2)], aggr=[string_agg(concat(Utf8("List "), CAST(t.grp % Int64(2) + Int64(1) AS Utf8), Utf8(":
+"), t.list), 
+
+) ORDER BY [t.grp ASC NULLS LAST] as string_agg(concat(Utf8("List "),t.grp % Int64(2) + Int64(1),Utf8(":"),chr(Int64(10)),t.list),chr(Int64(10)) || chr(Int64(10))) ORDER BY [t.grp ASC NULLS LAST], string_agg(t.trace, 
+
+) ORDER BY [t.grp ASC NULLS LAST] as string_agg(t.trace,chr(Int64(10)) || chr(Int64(10))) ORDER BY [t.grp ASC NULLS LAST], string_agg(t.evidence, 
+) ORDER BY [t.grp ASC NULLS LAST] as string_agg(t.evidence,chr(Int64(10))) ORDER BY [t.grp ASC NULLS LAST]]
+                                                                                                                RepartitionExec: partitioning=Hash([t.grp / Int64(2)@0], 17), input_partitions=1
+                                                                                                                  AggregateExec: mode=Partial, gby=[grp@0 / 2 as t.grp / Int64(2)], aggr=[string_agg(concat(Utf8("List "), CAST(t.grp % Int64(2) + Int64(1) AS Utf8), Utf8(":
+"), t.list), 
+
+) ORDER BY [t.grp ASC NULLS LAST] as string_agg(concat(Utf8("List "),t.grp % Int64(2) + Int64(1),Utf8(":"),chr(Int64(10)),t.list),chr(Int64(10)) || chr(Int64(10))) ORDER BY [t.grp ASC NULLS LAST], string_agg(t.trace, 
+
+) ORDER BY [t.grp ASC NULLS LAST] as string_agg(t.trace,chr(Int64(10)) || chr(Int64(10))) ORDER BY [t.grp ASC NULLS LAST], string_agg(t.evidence, 
+) ORDER BY [t.grp ASC NULLS LAST] as string_agg(t.evidence,chr(Int64(10))) ORDER BY [t.grp ASC NULLS LAST]]
+                                                                                                                    SortExec: expr=[grp@0 ASC NULLS LAST], preserve_partitioning=[true]
+                                                                                                                      ProjectionExec: expr=[grp@0 as grp, list@1 as list, list@1 as evidence, concat(### round 0, list , CAST(grp@0 AS Utf8), 
+, list@1) as trace]
+                                                                                                                        ModelRegionExec: calls=[ai_map], tables=[phrases_b32_seed2026@d]
+                                                                                                                          CoalescePartitionsExec
+                                                                                                                            ProjectionExec: expr=[batch@0 as grp, string_agg(p.phrase,chr(Int64(10))) ORDER BY [p.id ASC NULLS LAST]@1 as doc]
+                                                                                                                              AggregateExec: mode=FinalPartitioned, gby=[batch@0 as batch], aggr=[string_agg(p.phrase, 
+) ORDER BY [p.id ASC NULLS LAST] as string_agg(p.phrase,chr(Int64(10))) ORDER BY [p.id ASC NULLS LAST]]
+                                                                                                                                RepartitionExec: partitioning=Hash([batch@0], 17), input_partitions=1
+                                                                                                                                  AggregateExec: mode=Partial, gby=[batch@1 as batch], aggr=[string_agg(p.phrase, 
+) ORDER BY [p.id ASC NULLS LAST] as string_agg(p.phrase,chr(Int64(10))) ORDER BY [p.id ASC NULLS LAST]]
+                                                                                                                                    SortExec: expr=[id@0 ASC NULLS LAST], preserve_partitioning=[false]
+                                                                                                                                      DataSourceExec: partitions=1, partition_sizes=[1]
+
+model region 1:
+logical:
+  Projection: n.column_0, n.column_1, n.column_3, description
+    AiNode: description = ai_map(n.column_2, Utf8("Above are customer personas found in random groups of Amazon beauty and personal care customers, and at the end one persona to describe. Using the personas above as evidence, write a description of 25 to 40 words for that one persona: what this kind of customer cares about, why they buy, and what sets them apart from other customers. Write only the description, in one or two sentences, without the persona's name."), Int64(160))
+      SubqueryAlias: n
+        TableScan: n
+
+physical: backend=quail, model=qwen3-4b-fp8, gpus=1
+  KV=bf16, chunk budget=110,376 tokens, admission budget=353,136 tokens
+  architecture=qwen3 (36 layers), weights=fp8
+  kernels: linear layers: fp8 GEMM (DeepGEMM)
+
+                                         est. rows   est. time
+  quail.ai_map                                           <1 ms
+    backend=quail
+    keep_kv=False
+    model=qwen3-4b-fp8
+    batching=token_based_admission
+    output=description
+    aliases=['n']
+    expected_rows=0.0
+    estimated_seconds=0.0
+    share_prefixes=False
+    max_answer_tokens=160
+    attention=unified
+    Scan n as n                                  0
+      tokens=0, mean_document_tokens=0
+  est. time is each node's work alone; node times do not add up to the plan estimate
+  because chunk packing shares forward passes across nodes
+
+model region 2:
+logical:
+  Projection: i.column_0, i.column_2, i.column_3, list
+    AiNode: list = ai_map(i.column_1, Utf8("Above are two lists of customer personas, List 1 and List 2, each found in a different random group of Amazon beauty and personal care customers. Merge them into exactly 8 distinct personas that together cover both lists, giving both lists equal weight. Combine personas that describe the same kind of customer, and keep a persona that appears in only one list if it is distinct from the others. Do not include a persona for customers whose reviews give too little information. No two of the 8 personas may describe the same kind of customer: if two would overlap, combine them into one. Write exactly 8 lines, one per persona. Write each line as the persona's name, a colon, and a description of 25 to 40 words that says what this customer cares about, why they buy, and how they differ from the other personas. Do not number the lines. Write nothing else."), Int64(1024))
+      SubqueryAlias: i
+        TableScan: i
+
+physical: backend=quail, model=qwen3-4b-fp8, gpus=1
+  KV=bf16, chunk budget=110,376 tokens, admission budget=353,136 tokens
+  architecture=qwen3 (36 layers), weights=fp8
+  kernels: linear layers: fp8 GEMM (DeepGEMM)
+
+                                         est. rows   est. time
+  quail.ai_map                                           <1 ms
+    backend=quail
+    keep_kv=False
+    model=qwen3-4b-fp8
+    batching=token_based_admission
+    output=list
+    aliases=['i']
+    expected_rows=0.0
+    estimated_seconds=0.0
+    share_prefixes=False
+    max_answer_tokens=1024
+    attention=unified
+    Scan i as i                                  0
+      tokens=0, mean_document_tokens=0
+  est. time is each node's work alone; node times do not add up to the plan estimate
+  because chunk packing shares forward passes across nodes
+
+model region 3:
+logical:
+  Projection: i.column_0, i.column_2, i.column_3, list
+    AiNode: list = ai_map(i.column_1, Utf8("Above are two lists of customer personas, List 1 and List 2, each found in a different random group of Amazon beauty and personal care customers. Merge them into exactly 10 distinct personas that together cover both lists, giving both lists equal weight. Combine personas that describe the same kind of customer, and keep a persona that appears in only one list if it is distinct from the others. Do not include a persona for customers whose reviews give too little information. Write exactly 10 lines, one per persona. Write each line as the persona's name, a colon, and a description of 20 to 40 words that says what this customer cares about, why they buy, and how they differ from the other personas. Do not number the lines. Write nothing else."), Int64(1024))
+      SubqueryAlias: i
+        TableScan: i
+
+physical: backend=quail, model=qwen3-4b-fp8, gpus=1
+  KV=bf16, chunk budget=110,376 tokens, admission budget=353,136 tokens
+  architecture=qwen3 (36 layers), weights=fp8
+  kernels: linear layers: fp8 GEMM (DeepGEMM)
+
+                                         est. rows   est. time
+  quail.ai_map                                           <1 ms
+    backend=quail
+    keep_kv=False
+    model=qwen3-4b-fp8
+    batching=token_based_admission
+    output=list
+    aliases=['i']
+    expected_rows=0.0
+    estimated_seconds=0.0
+    share_prefixes=False
+    max_answer_tokens=1024
+    attention=unified
+    Scan i as i                                  0
+      tokens=0, mean_document_tokens=0
+  est. time is each node's work alone; node times do not add up to the plan estimate
+  because chunk packing shares forward passes across nodes
+
+model region 4:
+logical:
+  Projection: i.column_0, i.column_2, i.column_3, list
+    AiNode: list = ai_map(i.column_1, Utf8("Above are two lists of customer personas, List 1 and List 2, each found in a different random group of Amazon beauty and personal care customers. Merge them into exactly 10 distinct personas that together cover both lists, giving both lists equal weight. Combine personas that describe the same kind of customer, and keep a persona that appears in only one list if it is distinct from the others. Do not include a persona for customers whose reviews give too little information. Write exactly 10 lines, one per persona. Write each line as the persona's name, a colon, and a description of 20 to 40 words that says what this customer cares about, why they buy, and how they differ from the other personas. Do not number the lines. Write nothing else."), Int64(1024))
+      SubqueryAlias: i
+        TableScan: i
+
+physical: backend=quail, model=qwen3-4b-fp8, gpus=1
+  KV=bf16, chunk budget=110,376 tokens, admission budget=353,136 tokens
+  architecture=qwen3 (36 layers), weights=fp8
+  kernels: linear layers: fp8 GEMM (DeepGEMM)
+
+                                         est. rows   est. time
+  quail.ai_map                                           <1 ms
+    backend=quail
+    keep_kv=False
+    model=qwen3-4b-fp8
+    batching=token_based_admission
+    output=list
+    aliases=['i']
+    expected_rows=0.0
+    estimated_seconds=0.0
+    share_prefixes=False
+    max_answer_tokens=1024
+    attention=unified
+    Scan i as i                                  0
+      tokens=0, mean_document_tokens=0
+  est. time is each node's work alone; node times do not add up to the plan estimate
+  because chunk packing shares forward passes across nodes
+
+model region 5:
+logical:
+  Projection: i.column_0, i.column_2, i.column_3, list
+    AiNode: list = ai_map(i.column_1, Utf8("Above are two lists of customer personas, List 1 and List 2, each found in a different random group of Amazon beauty and personal care customers. Merge them into exactly 10 distinct personas that together cover both lists, giving both lists equal weight. Combine personas that describe the same kind of customer, and keep a persona that appears in only one list if it is distinct from the others. Do not include a persona for customers whose reviews give too little information. Write exactly 10 lines, one per persona. Write each line as the persona's name, a colon, and a description of 20 to 40 words that says what this customer cares about, why they buy, and how they differ from the other personas. Do not number the lines. Write nothing else."), Int64(1024))
+      SubqueryAlias: i
+        TableScan: i
+
+physical: backend=quail, model=qwen3-4b-fp8, gpus=1
+  KV=bf16, chunk budget=110,376 tokens, admission budget=353,136 tokens
+  architecture=qwen3 (36 layers), weights=fp8
+  kernels: linear layers: fp8 GEMM (DeepGEMM)
+
+                                         est. rows   est. time
+  quail.ai_map                                           <1 ms
+    backend=quail
+    keep_kv=False
+    model=qwen3-4b-fp8
+    batching=token_based_admission
+    output=list
+    aliases=['i']
+    expected_rows=0.0
+    estimated_seconds=0.0
+    share_prefixes=False
+    max_answer_tokens=1024
+    attention=unified
+    Scan i as i                                  0
+      tokens=0, mean_document_tokens=0
+  est. time is each node's work alone; node times do not add up to the plan estimate
+  because chunk packing shares forward passes across nodes
+
+model region 6:
+logical:
+  Projection: i.column_0, i.column_2, i.column_3, list
+    AiNode: list = ai_map(i.column_1, Utf8("Above are two lists of customer personas, List 1 and List 2, each found in a different random group of Amazon beauty and personal care customers. Merge them into exactly 10 distinct personas that together cover both lists, giving both lists equal weight. Combine personas that describe the same kind of customer, and keep a persona that appears in only one list if it is distinct from the others. Do not include a persona for customers whose reviews give too little information. Write exactly 10 lines, one per persona. Write each line as the persona's name, a colon, and a description of 20 to 40 words that says what this customer cares about, why they buy, and how they differ from the other personas. Do not number the lines. Write nothing else."), Int64(1024))
+      SubqueryAlias: i
+        TableScan: i
+
+physical: backend=quail, model=qwen3-4b-fp8, gpus=1
+  KV=bf16, chunk budget=110,376 tokens, admission budget=353,136 tokens
+  architecture=qwen3 (36 layers), weights=fp8
+  kernels: linear layers: fp8 GEMM (DeepGEMM)
+
+                                         est. rows   est. time
+  quail.ai_map                                           <1 ms
+    backend=quail
+    keep_kv=False
+    model=qwen3-4b-fp8
+    batching=token_based_admission
+    output=list
+    aliases=['i']
+    expected_rows=0.0
+    estimated_seconds=0.0
+    share_prefixes=False
+    max_answer_tokens=1024
+    attention=unified
+    Scan i as i                                  0
+      tokens=0, mean_document_tokens=0
+  est. time is each node's work alone; node times do not add up to the plan estimate
+  because chunk packing shares forward passes across nodes
+
+model region 7:
+logical:
+  Projection: d.grp, list
+    AiNode: list = ai_map(d.doc, Utf8("Each line above describes one Amazon beauty and personal care customer: what they care about and their intent when buying. Identify exactly 10 distinct customer personas that together cover these customers. Each persona must describe a different kind of customer. Do not include a persona for customers whose reviews give too little information. Write exactly 10 lines, one per persona. Write each line as the persona's name, a colon, and a description of 20 to 40 words that says what this customer cares about, why they buy, and how they differ from the other personas. Do not number the lines. Write nothing else."), Int64(1024))
+      SubqueryAlias: d
+        TableScan: phrases_b32_seed2026@d
+
+physical: backend=quail, model=qwen3-4b-fp8, gpus=1
+  KV=bf16, chunk budget=110,376 tokens, admission budget=353,136 tokens
+  architecture=qwen3 (36 layers), weights=fp8
+  kernels: linear layers: fp8 GEMM (DeepGEMM)
+
+                                                    est. rows   est. time
+  quail.ai_map                                                     784 ms
+    backend=quail
+    keep_kv=False
+    model=qwen3-4b-fp8
+    batching=token_based_admission
+    output=list
+    aliases=['d']
+    expected_rows=32.0
+    estimated_seconds=0.7839063855512831
+    share_prefixes=False
+    max_answer_tokens=1024
+    attention=unified
+    Scan phrases_b32_seed2026 as d                         32
+      tokens=99,778, mean_document_tokens=3,118.1
+  est. time is each node's work alone; node times do not add up to the plan estimate
+  because chunk packing shares forward passes across nodes
+
+measured
+model region 1:
+                                                  est. rows   rows     time   fresh tokens
+quail.ai_map                                                     8   456 ms         10,694
+  backend=quail
+  keep_kv=False
+  model=qwen3-4b-fp8
+  batching=token_based_admission
+  output=description
+  aliases=['n']
+  expected_rows=8.0
+  estimated_seconds=0.5488105411717549
+  share_prefixes=True
+  max_answer_tokens=160
+  attention=unified
+  Scan: n                                                 8      8    <1 ms
+    tokens=74,014, mean_document_tokens=9,251.8
+
+model region 2:
+                                           est. rows   rows     time   fresh tokens
+quail.ai_map                                              1   1.24 s            997
+  backend=quail
+  keep_kv=False
+  model=qwen3-4b-fp8
+  batching=token_based_admission
+  output=list
+  aliases=['i']
+  expected_rows=1.0
+  estimated_seconds=0.006126021989358998
+  share_prefixes=False
+  max_answer_tokens=1024
+  attention=unified
+  Scan: i                                          1      1    <1 ms
+    tokens=552, mean_document_tokens=552
+
+model region 3:
+                                               est. rows   rows     time   fresh tokens
+quail.ai_map                                                  2   1.24 s          2,041
+  backend=quail
+  keep_kv=False
+  model=qwen3-4b-fp8
+  batching=token_based_admission
+  output=list
+  aliases=['i']
+  expected_rows=2.0
+  estimated_seconds=0.011981134447892283
+  share_prefixes=False
+  max_answer_tokens=1024
+  attention=unified
+  Scan: i                                              2      2    <1 ms
+    tokens=1,113, mean_document_tokens=556.5
+
+model region 4:
+                                             est. rows   rows     time   fresh tokens
+quail.ai_map                                                4   1.46 s          4,165
+  backend=quail
+  keep_kv=False
+  model=qwen3-4b-fp8
+  batching=token_based_admission
+  output=list
+  aliases=['i']
+  expected_rows=4.0
+  estimated_seconds=0.024504087957435992
+  share_prefixes=False
+  max_answer_tokens=1024
+  attention=unified
+  Scan: i                                            4      4    <1 ms
+    tokens=2,300, mean_document_tokens=575
+
+model region 5:
+                                               est. rows   rows     time   fresh tokens
+quail.ai_map                                                  8   1.71 s          8,339
+  backend=quail
+  keep_kv=False
+  model=qwen3-4b-fp8
+  batching=token_based_admission
+  output=list
+  aliases=['i']
+  expected_rows=8.0
+  estimated_seconds=0.04853225376612411
+  share_prefixes=False
+  max_answer_tokens=1024
+  attention=unified
+  Scan: i                                              8      8    <1 ms
+    tokens=4,535, mean_document_tokens=566.9
+
+model region 6:
+                                               est. rows   rows     time   fresh tokens
+quail.ai_map                                                 16   1.82 s         16,635
+  backend=quail
+  keep_kv=False
+  model=qwen3-4b-fp8
+  batching=token_based_admission
+  output=list
+  aliases=['i']
+  expected_rows=16.0
+  estimated_seconds=0.09909998995304682
+  share_prefixes=True
+  max_answer_tokens=1024
+  attention=unified
+  Scan: i                                             16     16    <1 ms
+    tokens=9,348, mean_document_tokens=584.2
+
+model region 7:
+                                                  est. rows   rows     time   fresh tokens
+quail.ai_map                                                    32   3.91 s        114,087
+  backend=quail
+  keep_kv=False
+  model=qwen3-4b-fp8
+  batching=token_based_admission
+  output=list
+  aliases=['d']
+  expected_rows=32.0
+  estimated_seconds=0.7839063855512831
+  share_prefixes=False
+  max_answer_tokens=1024
+  attention=unified
+  Scan: d                                                32     32    <1 ms
+    tokens=99,778, mean_document_tokens=3,118.1

@@ -1,0 +1,38 @@
+[
+  {
+    "label": "Quality-Conscious Careseeker",
+    "description": "This customer values durable, effective products for long-term use, prioritizing reliability and performance over price, seeking items that deliver consistent results and lasting value in personal care."
+  },
+  {
+    "label": "Natural Product Enthusiast",
+    "description": "This customer prioritizes natural, eco-friendly ingredients and sustainable practices, seeking products that are effective for all skin types while emphasizing environmental impact over long-term skin health benefits."
+  },
+  {
+    "label": "Sensitive Skin Advocate",
+    "description": "This customer prioritizes gentle, fragrance-free products with natural ingredients for sensitive skin, seeking non-irritating solutions that prioritize safety and mildness over strong scents or harsh chemicals."
+  },
+  {
+    "label": "Health-Conscious Caretaker",
+    "description": "This customer seeks safe, natural products for curly hair and acne-prone skin, prioritizing long-term results and gentle, effective solutions that address specific skin concerns rather than general health benefits."
+  },
+  {
+    "label": "Value-Driven Buyer",
+    "description": "This customer prioritizes affordable, reliable products that deliver good value, focusing on cost-effectiveness and quality without compromising on essential performance, setting them apart by valuing practicality over sustainability or luxury."
+  },
+  {
+    "label": "Travel-Conscious User",
+    "description": "This customer seeks versatile, easy-to-use products that adapt to various settings, valuing adaptability and effectiveness over compactness, and prioritizes items that work seamlessly in different situations without sacrificing performance."
+  },
+  {
+    "label": "Eco-Conscious Buyer",
+    "description": "This customer prioritizes sustainable, long-lasting products that are effective and ethically made, focusing on long-term environmental impact over immediate health benefits, and seeks brands that align with their commitment to sustainability and ethical consumption."
+  },
+  {
+    "label": "Family-Focused Caretaker",
+    "description": "This customer prioritizes safe, effective, and durable products for all family members, focusing on reliability and long-term performance over multi-purpose solutions. They seek trusted, high-quality items that consistently meet the needs of children and adults without compromise."
+  },
+  {
+    "label": "Not enough evidence",
+    "description": "The reviews are too short or generic to show any shopping motive, for example only 'great product', 'works fine' or 'five stars'."
+  }
+]
