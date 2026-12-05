@@ -25,12 +25,20 @@ Prof. Shreya Shankar (Full Stack Data Lab).
 - `src/build_tables.py`: same cleaning as 00, as one command.
   `src/kmeans_baseline.py`: TF-IDF or sentence-embedding k-means baseline.
   `src/run_notebooks.py`: runs 00 then 01 and saves outputs.
+  `src/make_split.py`: writes `data/processed/<category>/split.csv` (dev/test, seed
+  2026). Every method reads customer IDs from it.
+  `src/quail_personas.py` + `src/personas.json`: Quail runs on Modal (LEK personas).
 - `results/<category>/<method>/`: outputs.
 
 ## Rules
 
-- Windows. Use `py`, not `python`. Activate `.venv` first (`.venv\Scripts\activate`).
-- CSV only: Smart App Control blocks pyarrow (Parquet). Don't change that setting.
+- Windows. `.venv` is Python 3.12.10; activate it first (`.venv\Scripts\activate`).
+- Smart App Control blocks some new package builds. Keep the pins in
+  `requirements.txt`; if an import fails with "An Application Control policy has
+  blocked this file", try an older version. Don't change that setting.
+- CSV only: Smart App Control blocks pyarrow (Parquet).
+- Commit messages: Conventional Commits (`feat:`, `fix:`, `build:`, `docs:`, `chore:`).
+- Don't copy the LEK report text (`domain expertise/`, not in git) into chat or files.
 - Full tables are GBs. Explore on the sample; use DuckDB or streaming for full tables.
 - `../quail` is a read-only clone of Quail. Never edit, commit or push there.
 - Text other people will read (RFC, messages to Shreya) must be written by Grace, per the
