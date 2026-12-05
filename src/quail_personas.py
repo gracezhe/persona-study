@@ -83,8 +83,12 @@ def build_sql(mode, personas, task=TASK):
             SELECT r.id AS id, AI.CLASSIFY(r.body, ['praise', 'complaint']) AS kind
             FROM reviews r"""
     if mode == "classify":
-        labels = ", ".join(f"{{'label': {sql_text(p['label'])}, "
-                           f"'description': {sql_text(p['description'])}}}" for p in personas)
+        # Quail allows label descriptions of at most 25 words, and the LEK definitions are
+        # longer. So the labels go in bare, and every full definition goes in
+        # task_description, which has no length limit. Methods 3 and 4 both use this form.
+        labels = ", ".join(sql_text(p["label"]) for p in personas)
+        task = task + "\n\nPersonas:\n" + "\n".join(f"- {p['label']}: {p['description']}"
+                                                    for p in personas)
         return f"""
             SELECT c.id AS user_id,
                    AI.CLASSIFY(c.history, [{labels}],
@@ -150,8 +154,8 @@ def main(mode: str = "smoke", customers_csv: str = DEFAULT_CSV, limit: int = 0,
         rows, n_cut = load_customers(customers_csv, limit, max_words, keep_tags)
         if mode == "classify":
             personas = json.load(open(personas_json, encoding="utf-8"))
-            for p in personas:
-                assert len(p["description"].split()) <= 25, f"{p['label']}: description over 25 words"
+            labels = [p["label"] for p in personas]
+            assert len({l.lower() for l in labels}) == len(labels), "labels must differ by more than case"
     sql = build_sql(mode, personas, TASK_WITH_TAGS if keep_tags else TASK)
     print(f"{mode}: {len(rows):,} rows, model {model}, backend {backend}, "
           f"tags {'kept' if keep_tags else 'removed'}")
