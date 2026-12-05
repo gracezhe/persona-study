@@ -3,6 +3,9 @@ data/
 *.sqlite
 *.jsonl.gz
 
+# third-party reports (L.E.K. PDFs): copyrighted, keep local only
+domain expertise/
+
 # local environment and clutter
 .venv/
 __pycache__/
