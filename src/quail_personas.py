@@ -6,11 +6,18 @@ This laptop only reads the CSV, sends the rows, and writes the results.
 Run from the project folder (persona-study) with .venv active:
 
     modal run src/quail_personas.py --mode smoke
-    modal run src/quail_personas.py --mode classify --limit 200
-    modal run src/quail_personas.py --mode classify
-    modal run src/quail_personas.py --mode classify --backend stock_vllm
-    modal run src/quail_personas.py --mode discover --limit 500
-    modal run src/quail_personas.py --mode classify --keep-tags     # extra: with tags
+    modal run src/quail_personas.py --mode classify --role dev --sample 200   # cost check
+    modal run src/quail_personas.py --mode discover --role dev                # Method 4, all dev
+    modal run src/quail_personas.py --mode classify --role all
+    modal run src/quail_personas.py --mode classify --role all --repeats 3    # Quail vs vLLM
+    modal run src/quail_personas.py --mode classify --keep-tags               # extra: with tags
+
+Customers come from split.csv (next to --customers-csv): --role dev | test | all, and
+--sample N draws N of them at random (--seed, IDs sorted first, so it is repeatable).
+
+--repeats R runs the same query on quail and stock_vllm R times each, alternating order
+(R=2: quail, vllm, vllm, quail), and writes timings.csv with wall_s, boot_s and boot_kind
+(cold/warm) per run, failures included, plus how many answers differ from the first quail run.
 
 Modes:
     smoke     the README example on three made-up reviews. Checks that Modal and Quail work.
@@ -19,7 +26,8 @@ Modes:
     discover  AI.MAP a short free-text persona for each customer (the discovered method,
               first half: group these phrases into labels by hand, then classify).
 
-Outputs go to results/<dataset>/quail_<mode>_<backend>[_tags]/:
+Outputs go to results/<dataset>/quail_<mode>[_tags]_<role>[_n<N>]_<backend>/
+(or ..._benchmark/ with --repeats):
 
     assignments.csv   user_id, persona (classify) or user_id, description (discover)
     report.json       Quail's run report: wall_s, boot_s, fresh/cached tokens, usd_per_query,
@@ -39,6 +47,7 @@ says how many were cut.
 import csv
 import json
 import os
+import random
 import re
 import sys
 import time
@@ -122,27 +131,61 @@ def run_on_gpu(sql, rows, table, model, backend):
     return out, json.loads(json.dumps(report, default=str)), plan
 
 
-def load_customers(path, limit, max_words, keep_tags=False):
-    """Return (rows, n_cut): rows of {id, history} from a customers csv, in file order."""
+def pick_ids(split_csv, role, sample, seed):
+    """Return the sorted customer IDs for a role in split.csv ('dev', 'test' or 'all').
+
+    sample > 0 draws that many IDs at random (seeded) from the role. IDs are sorted
+    before drawing, so the same seed always gives the same customers.
+    """
+    with open(split_csv, encoding="utf-8") as f:
+        ids = sorted(r["user_id"] for r in csv.DictReader(f) if role == "all" or r["role"] == role)
+    if not ids:
+        raise ValueError(f"no customers with role {role!r} in {split_csv}")
+    if sample:
+        ids = sorted(random.Random(seed).sample(ids, sample))
+    return ids
+
+
+def load_customers(path, ids, max_words, keep_tags=False):
+    """Return (rows, n_cut): rows of {id, history} for the given IDs, in ID order."""
     csv.field_size_limit(min(sys.maxsize, 2**31 - 1))
-    rows, n_cut = [], 0
+    wanted, found, n_cut = set(ids), {}, 0
     with open(path, encoding="utf-8") as f:
         for r in csv.DictReader(f):
+            if r["user_id"] not in wanted:
+                continue
             history = r["history"] if keep_tags else TAG.sub("", r["history"])
             words = history.split(" ")
             if len(words) > max_words:
                 n_cut += 1
                 words = words[:max_words]
-            rows.append({"id": r["user_id"], "history": " ".join(words)})
-            if limit and len(rows) == limit:
-                break
-    return rows, n_cut
+            found[r["user_id"]] = " ".join(words)
+    missing = wanted - set(found)
+    assert not missing, f"{len(missing)} IDs from split.csv are not in {path}, e.g. {next(iter(missing))}"
+    return [{"id": u, "history": found[u]} for u in ids], n_cut
+
+
+def write_csv(path, rows, fields=None):
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=fields or (list(rows[0]) if rows else ["user_id"]))
+        w.writeheader()
+        w.writerows(rows)
+
+
+def reconcile(rows, out):
+    """Check every customer sent came back exactly once. Return (n_missing, n_duplicates)."""
+    sent = [r["id"] for r in rows]
+    got = [r.get("user_id", r.get("id")) for r in out]
+    missing, dupes = len(set(sent) - set(got)), len(got) - len(set(got))
+    print(f"sent {len(sent):,}, got {len(got):,} rows back, {missing:,} missing, {dupes:,} duplicates")
+    return missing, dupes
 
 
 @app.local_entrypoint()
-def main(mode: str = "smoke", customers_csv: str = DEFAULT_CSV, limit: int = 0,
-         model: str = "qwen3-4b-fp8", backend: str = "quail", max_words: int = 3000,
-         personas_json: str = "src/personas.json", keep_tags: bool = False):
+def main(mode: str = "smoke", customers_csv: str = DEFAULT_CSV, role: str = "dev",
+         sample: int = 0, seed: int = 0, model: str = "qwen3-4b-fp8", backend: str = "quail",
+         max_words: int = 3000, personas_json: str = "src/personas.json",
+         keep_tags: bool = False, repeats: int = 0):
     personas, n_cut = None, 0
     if mode == "smoke":
         table, rows = "reviews", [
@@ -151,46 +194,99 @@ def main(mode: str = "smoke", customers_csv: str = DEFAULT_CSV, limit: int = 0,
             {"id": "r3", "body": "Great music, but I want my money back."}]
     else:
         table = "customers"
-        rows, n_cut = load_customers(customers_csv, limit, max_words, keep_tags)
+        split_csv = os.path.join(os.path.dirname(customers_csv), "split.csv")
+        ids = pick_ids(split_csv, role, sample, seed)
+        rows, n_cut = load_customers(customers_csv, ids, max_words, keep_tags)
         if mode == "classify":
             personas = json.load(open(personas_json, encoding="utf-8"))
             labels = [p["label"] for p in personas]
             assert len({l.lower() for l in labels}) == len(labels), "labels must differ by more than case"
     sql = build_sql(mode, personas, TASK_WITH_TAGS if keep_tags else TASK)
-    print(f"{mode}: {len(rows):,} rows, model {model}, backend {backend}, "
+
+    dataset = "smoke" if mode == "smoke" else os.path.basename(os.path.dirname(os.path.abspath(customers_csv)))
+    name = f"quail_{mode}" + ("_tags" if keep_tags and mode != "smoke" else "")
+    if mode != "smoke":
+        name += f"_{role}" + (f"_n{sample}" if sample else "")
+    settings = {"mode": mode, "model": model, "role": role, "sample": sample, "seed": seed,
+                "rows_sent": len(rows), "histories_cut": n_cut, "max_words": max_words,
+                "keep_tags": keep_tags, "sql": sql, "personas": personas}
+    print(f"{mode}: {len(rows):,} customers ({role}), model {model}, "
           f"tags {'kept' if keep_tags else 'removed'}")
+
+    if repeats:
+        benchmark(rows, sql, table, model, repeats, dataset, name, settings)
+        return
 
     t0 = time.time()
     out, report, plan = run_on_gpu.remote(sql, rows, table, model, backend)
     round_trip_s = time.time() - t0
+    missing, dupes = reconcile(rows, out)
 
-    # reconciliation: every customer sent should come back exactly once
-    sent = [r["id"] for r in rows]
-    got = [r.get("user_id", r.get("id")) for r in out]
-    missing, dupes = set(sent) - set(got), len(got) - len(set(got))
-    print(f"sent {len(sent):,}, got {len(got):,} rows back, {len(missing):,} missing, {dupes:,} duplicates")
-
-    dataset = "smoke" if mode == "smoke" else os.path.basename(os.path.dirname(os.path.abspath(customers_csv)))
-    folder = os.path.join(ROOT, "results", dataset, f"quail_{mode}_{backend}"
-                          + ("_tags" if keep_tags and mode != "smoke" else "")
-                          + (f"_n{limit}" if limit else ""))
+    folder = os.path.join(ROOT, "results", dataset, f"{name}_{backend}")
     os.makedirs(folder, exist_ok=True)
-    with open(os.path.join(folder, "assignments.csv"), "w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=list(out[0]) if out else ["user_id"])
-        w.writeheader()
-        w.writerows(out)
-    report |= {"mode": mode, "model": model, "backend": backend, "rows_sent": len(sent),
-               "rows_returned": len(got), "rows_missing": len(missing), "duplicate_rows": dupes,
-               "histories_cut": n_cut, "max_words": max_words, "keep_tags": keep_tags,
-               "modal_round_trip_s": round_trip_s,
-               "sql": sql, "personas": personas}
+    write_csv(os.path.join(folder, "assignments.csv"), out)
+    report |= settings | {"backend": backend, "rows_returned": len(out), "rows_missing": missing,
+                          "duplicate_rows": dupes, "modal_round_trip_s": round_trip_s}
     with open(os.path.join(folder, "report.json"), "w", encoding="utf-8") as f:
         json.dump(report, f, indent=2)
     with open(os.path.join(folder, "plan.txt"), "w", encoding="utf-8") as f:
         f.write(plan)
 
     print(plan)
-    for key in ("wall_s", "boot_s", "fresh_tokens", "cached_tokens", "usd_per_query"):
+    for key in ("wall_s", "boot_s", "boot_kind", "fresh_tokens", "cached_tokens", "usd_per_query"):
         print(f"{key}: {report.get(key)}")
     print(f"Modal round trip: {round_trip_s:.0f} s (includes container start and model load)")
+    print(f"wrote {folder}")
+
+
+def benchmark(rows, sql, table, model, repeats, dataset, name, settings):
+    """Run the same query on quail and stock_vllm, `repeats` times each, alternating order.
+
+    Order is A B, B A, A B, ... (so repeats=2 gives quail, vllm, vllm, quail): neither
+    backend always goes first, when caches are coldest. Every run is saved, with Quail's
+    boot_kind (cold/warm), so cold and warm times can be reported apart. Answers are
+    compared with the first quail run.
+    """
+    backends = ["quail", "stock_vllm"]
+    order = [b for r in range(repeats) for b in (backends if r % 2 == 0 else backends[::-1])]
+    folder = os.path.join(ROOT, "results", dataset, f"{name}_benchmark")
+    os.makedirs(folder, exist_ok=True)
+    print(f"benchmark order: {', '.join(order)}")
+
+    timings, reference = [], None
+    for run, backend in enumerate(order, 1):
+        t0 = time.time()
+        try:
+            out, report, plan = run_on_gpu.remote(sql, rows, table, model, backend)
+        except Exception as e:  # keep failed runs in the table, don't stop the benchmark
+            print(f"run {run} ({backend}) failed: {e}")
+            timings.append({"run": run, "backend": backend, "status": f"failed: {e}"[:200]})
+            continue
+        round_trip_s = time.time() - t0
+        missing, dupes = reconcile(rows, out)
+        write_csv(os.path.join(folder, f"run{run}_{backend}.csv"), out)
+        answers = {r["user_id"]: r.get("persona", r.get("description")) for r in out}
+        if reference is None and backend == "quail":
+            reference = answers
+        differ = (sum(answers.get(u) != a for u, a in reference.items())
+                  if reference is not None else None)
+        timings.append({"run": run, "backend": backend, "status": "ok",
+                        "boot_kind": report.get("boot_kind"), "boot_s": report.get("boot_s"),
+                        "wall_s": report.get("wall_s"), "fresh_tokens": report.get("fresh_tokens"),
+                        "cached_tokens": report.get("cached_tokens"),
+                        "usd_per_query": report.get("usd_per_query"),
+                        "rows_returned": len(out), "rows_missing": missing, "duplicate_rows": dupes,
+                        "answers_differ_from_first_quail": differ,
+                        "modal_round_trip_s": round(round_trip_s, 1)})
+        with open(os.path.join(folder, f"run{run}_{backend}_report.json"), "w", encoding="utf-8") as f:
+            json.dump(report, f, indent=2)
+        print(f"run {run} {backend}: wall_s {report.get('wall_s')}, boot_s {report.get('boot_s')} "
+              f"({report.get('boot_kind')})")
+
+    fields = ["run", "backend", "status", "boot_kind", "boot_s", "wall_s", "fresh_tokens",
+              "cached_tokens", "usd_per_query", "rows_returned", "rows_missing", "duplicate_rows",
+              "answers_differ_from_first_quail", "modal_round_trip_s"]
+    write_csv(os.path.join(folder, "timings.csv"), timings, fields)
+    with open(os.path.join(folder, "settings.json"), "w", encoding="utf-8") as f:
+        json.dump(settings | {"order": order}, f, indent=2)
     print(f"wrote {folder}")
