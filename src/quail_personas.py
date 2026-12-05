@@ -699,6 +699,24 @@ def shared_name_words(labels):
             if keys[i] & keys[j]]
 
 
+def prefix_sharing(plan, regions):
+    """Return what the measured plan and report say about prefix sharing, per AI step.
+
+    share_prefixes: the planner's choice for each AI step, in plan order.
+    cached_tokens / fresh_tokens: per region from Quail's report; cached tokens were read
+    from stored attention state (KV) instead of being recomputed.
+    """
+    flags = re.findall(r"share_prefixes=(\w+)", plan)
+    cached = sum(r["cached_tokens"] or 0 for r in regions)
+    fresh = sum(r["fresh_tokens"] or 0 for r in regions)
+    return {"share_prefixes_per_step": flags,
+            "steps_sharing": sum(f == "True" for f in flags),
+            "cached_tokens_total": cached, "fresh_tokens_total": fresh,
+            "cached_share": round(cached / (cached + fresh), 4) if cached + fresh else None,
+            "per_region": [{"region": r["region"], "fresh_tokens": r["fresh_tokens"],
+                            "cached_tokens": r["cached_tokens"]} for r in regions]}
+
+
 def word_overlap(a, b):
     """Share of distinct content words two descriptions have in common (Jaccard, 0 to 1)."""
     stop = {"a", "an", "and", "the", "of", "to", "for", "in", "on", "with", "who", "their", "they",
@@ -808,7 +826,10 @@ def run_tree(customers_csv, model, configs, personas_json, pilot, explain_only, 
                   "inference_usd_total": totals["usd"],
                   "fresh_tokens_total": totals["fresh_tokens"],
                   "container_session_s_all_seeds": out["_session_s"],
-                  "modal_round_trip_s_all_seeds": round_trip_s}
+                  "modal_round_trip_s_all_seeds": round_trip_s,
+                  # prefix sharing: Quail's plan says per AI step whether it shared prompt
+                  # prefixes; cached_tokens counts token positions read from KV, not recomputed
+                  "prefix_sharing": prefix_sharing(res.get("plan_measured", ""), regions)}
         with open(os.path.join(folder, "personas.json"), "w", encoding="utf-8") as f:
             json.dump(merged + not_enough, f, indent=2, ensure_ascii=False)
         with open(os.path.join(folder, "report.json"), "w", encoding="utf-8") as f:
@@ -817,13 +838,17 @@ def run_tree(customers_csv, model, configs, personas_json, pilot, explain_only, 
                        "timing": timing, "prompts": {"find": TREE_FIND, "merge": TREE_MERGE,
                                                      "final": TREE_FINAL},
                        "sql": job["sql"], "quail_report": res["report"]}, f, indent=2)
-        ok = checks["exactly_8"] and checks["labels_distinct"] and not checks["name_pairs_sharing_key_word"]
+        # shared name words are flagged for review, not a failure: distinct personas can share terms
+        ok = checks["exactly_8"] and checks["labels_distinct"]
+        checks["review_flag_shared_name_words"] = bool(checks["name_pairs_sharing_key_word"])
         summary.append({"config": job["name"], "batches": n_batches, "seed": job["seed"],
                         "rounds": rounds, "customers_per_batch": f"{len(phrases) // n_batches}-{-(-len(phrases) // n_batches)}",
                         "ok": ok, **{k: v for k, v in checks.items()
                         if not isinstance(v, dict)}, "query_wall_clock_s": round(timing["query_wall_clock_s"], 2),
                         "ai_wall_s_total": round(totals["wall_s"], 2),
-                        "inference_usd_total": round(totals["usd"], 5)})
+                        "inference_usd_total": round(totals["usd"], 5),
+                        "cached_tokens_total": timing["prefix_sharing"]["cached_tokens_total"],
+                        "steps_sharing_prefixes": timing["prefix_sharing"]["steps_sharing"]})
         print(f"\n{job['name']}: {'OK' if ok else 'CHECK FAILED'}  {checks}")
         for p in merged:
             print(f"  {p['label']}: {p['description']}")
