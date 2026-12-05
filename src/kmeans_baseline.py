@@ -10,7 +10,8 @@ that learns from the data is fit on the **dev** customers only, then applied to 
 
 So test customers never shape the clusters, and the clusters can be scored on test later.
 
-Writes to results/<dataset>/kmeans_<embed>/ (plus _seed<N> when --seed is not 0):
+Writes to results/<dataset>/method1_kmeans_bottom-up/<tfidf|minilm>/ (plus _seed<N> when
+--seed is not 0):
 
     assignments.csv   user_id, role, cluster  (all customers, dev and test)
     clusters.md       per cluster: dev and test sizes, top words, 3 dev customers near the centre
@@ -47,6 +48,7 @@ from sklearn.preprocessing import normalize
 csv.field_size_limit(min(sys.maxsize, 2**31 - 1))
 TAG = re.compile(r"^\[[^\]]*\]\s*", re.M)
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+EMBED_FOLDERS = {"tfidf": "tfidf", "st": "minilm"}  # --embed value -> results subfolder
 
 
 def strip_tags(history):
@@ -129,8 +131,8 @@ def main():
     ids, texts, roles = load_customers(a.customers_csv, split_csv)
     dev = roles == "dev"
     dataset = os.path.basename(os.path.dirname(os.path.abspath(a.customers_csv)))
-    out = a.out or os.path.join(ROOT, "results", dataset,
-                                f"kmeans_{a.embed}" + (f"_seed{a.seed}" if a.seed else ""))
+    out = a.out or os.path.join(ROOT, "results", dataset, "method1_kmeans_bottom-up",
+                                EMBED_FOLDERS[a.embed] + (f"_seed{a.seed}" if a.seed else ""))
     os.makedirs(out, exist_ok=True)
     print(f"{len(ids):,} customers ({dev.sum():,} dev, {(~dev).sum():,} test) from {a.customers_csv}")
 

@@ -26,8 +26,17 @@ Modes:
     discover  AI.MAP a short free-text persona for each customer (the discovered method,
               first half: group these phrases into labels by hand, then classify).
 
-Outputs go to results/<dataset>/quail_<mode>[_tags]_<role>[_n<N>]_<backend>/
-(or ..._benchmark/ with --repeats):
+Outputs go to results/<dataset>/<method folder>/<run folder>/:
+
+    method folder   method3_quail_top-down    classify with the LEK personas (--method 3, default)
+                    method4_quail_bottom-up   discover, and classify with the discovered
+                                              personas (--method 4)
+    run folder      <mode>[_old-prompt][_tags]_<role>[_n<N>][_vllm], or benchmark_<role>[_n<N>]
+                    e.g. discover_dev, classify_dev_n200, classify_all_vllm
+
+--pilot sends a run to results/<dataset>/pilots/<method folder>/ instead: tests and setup
+checks that are not part of the experiment (that folder is not in git). Smoke runs always go
+to pilots/.
 
     assignments.csv   user_id, persona (classify) or user_id, description (discover)
     report.json       Quail's run report: wall_s, boot_s, fresh/cached tokens, usd_per_query,
@@ -189,11 +198,27 @@ def reconcile(rows, out):
     return missing, dupes
 
 
+METHOD_FOLDERS = {3: "method3_quail_top-down", 4: "method4_quail_bottom-up"}
+
+
+def results_folder(customers_csv, mode, method, pilot):
+    """Return results/<dataset>/<method folder>, or .../pilots/<method folder> for a pilot."""
+    dataset = os.path.basename(os.path.dirname(os.path.abspath(customers_csv)))
+    if mode == "smoke":
+        return os.path.join(ROOT, "results", dataset, "pilots")
+    if mode == "discover":
+        method = 4
+    assert method in METHOD_FOLDERS, f"--method must be one of {list(METHOD_FOLDERS)}"
+    return os.path.join(ROOT, "results", dataset, *(["pilots"] if pilot else []),
+                        METHOD_FOLDERS[method])
+
+
 @app.local_entrypoint()
 def main(mode: str = "smoke", customers_csv: str = DEFAULT_CSV, role: str = "dev",
          sample: int = 0, seed: int = 0, model: str = "qwen3-4b-fp8", backend: str = "quail",
          max_words: int = 3000, personas_json: str = "src/personas.json",
-         keep_tags: bool = False, repeats: int = 0, prompt: str = "new"):
+         keep_tags: bool = False, repeats: int = 0, prompt: str = "new", method: int = 3,
+         pilot: bool = False):
     personas, n_cut = None, 0
     if mode == "smoke":
         table, rows = "reviews", [
@@ -212,12 +237,12 @@ def main(mode: str = "smoke", customers_csv: str = DEFAULT_CSV, role: str = "dev
     assert prompt in DISCOVER, f"--prompt must be one of {list(DISCOVER)}"
     sql = build_sql(mode, personas, TASK_WITH_TAGS if keep_tags else TASK, prompt)
 
-    dataset = "smoke" if mode == "smoke" else os.path.basename(os.path.dirname(os.path.abspath(customers_csv)))
-    name = f"quail_{mode}" + (f"_p{prompt}" if mode == "discover" else "") \
-        + ("_tags" if keep_tags and mode != "smoke" else "")
-    if mode != "smoke":
-        name += f"_{role}" + (f"_n{sample}" if sample else "")
-    settings = {"mode": mode, "model": model, "role": role, "sample": sample, "seed": seed,
+    base = results_folder(customers_csv, mode, method, pilot)
+    name = "smoke" if mode == "smoke" else (
+        mode + ("_old-prompt" if mode == "discover" and prompt == "old" else "")
+        + ("_tags" if keep_tags else "") + f"_{role}" + (f"_n{sample}" if sample else ""))
+    settings = {"mode": mode, "method": 4 if mode == "discover" else method, "pilot": pilot,
+                "model": model, "role": role, "sample": sample, "seed": seed,
                 "rows_sent": len(rows), "histories_cut": n_cut, "max_words": max_words,
                 "keep_tags": keep_tags, "prompt": prompt if mode == "discover" else None,
                 "sql": sql, "personas": personas}
@@ -225,7 +250,8 @@ def main(mode: str = "smoke", customers_csv: str = DEFAULT_CSV, role: str = "dev
           f"tags {'kept' if keep_tags else 'removed'}")
 
     if repeats:
-        benchmark(rows, sql, table, model, repeats, dataset, name, settings)
+        bench_name = "benchmark" + name[len(mode):].replace("_old-prompt", "")
+        benchmark(rows, sql, table, model, repeats, os.path.join(base, bench_name), settings)
         return
 
     t0 = time.time()
@@ -233,7 +259,8 @@ def main(mode: str = "smoke", customers_csv: str = DEFAULT_CSV, role: str = "dev
     round_trip_s = time.time() - t0
     missing, dupes = reconcile(rows, out)
 
-    folder = os.path.join(ROOT, "results", dataset, f"{name}_{backend}")
+    folder = os.path.join(base, name + ("_vllm" if backend == "stock_vllm" else "")
+                          + ("" if backend in ("quail", "stock_vllm") else f"_{backend}"))
     os.makedirs(folder, exist_ok=True)
     write_csv(os.path.join(folder, "assignments.csv"), out)
     report |= settings | {"backend": backend, "rows_returned": len(out), "rows_missing": missing,
@@ -250,7 +277,7 @@ def main(mode: str = "smoke", customers_csv: str = DEFAULT_CSV, role: str = "dev
     print(f"wrote {folder}")
 
 
-def benchmark(rows, sql, table, model, repeats, dataset, name, settings):
+def benchmark(rows, sql, table, model, repeats, folder, settings):
     """Run the same query on quail and stock_vllm, `repeats` times each, alternating order.
 
     Order is A B, B A, A B, ... (so repeats=2 gives quail, vllm, vllm, quail): neither
@@ -260,7 +287,6 @@ def benchmark(rows, sql, table, model, repeats, dataset, name, settings):
     """
     backends = ["quail", "stock_vllm"]
     order = [b for r in range(repeats) for b in (backends if r % 2 == 0 else backends[::-1])]
-    folder = os.path.join(ROOT, "results", dataset, f"{name}_benchmark")
     os.makedirs(folder, exist_ok=True)
     print(f"benchmark order: {', '.join(order)}")
 
