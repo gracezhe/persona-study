@@ -1,25 +1,34 @@
-"""Classic baseline: group customers with k-means over their review histories.
+"""Classic baseline (Method 1): group customers with k-means over their review histories.
 
-Reads customers.csv (from build_tables.py), embeds each history, runs k-means for
-several k, keeps the k with the best silhouette score, and writes to
-results/<dataset>/kmeans_<embed>/:
+Customers and their roles come from split.csv (next to the customers csv). Everything
+that learns from the data is fit on the **dev** customers only, then applied to test:
 
-    assignments.csv   user_id, cluster
-    clusters.md       per cluster: size, top words, 3 example customers
-    scores.csv        silhouette score for each k tried
+    TF-IDF vocabulary and IDF   fit on dev, transform dev + test
+    SVD (100 dimensions)        fit on dev, transform dev + test   (--embed tfidf)
+    MiniLM embeddings           pretrained, nothing fitted          (--embed st)
+    k-means centres             fit on dev, test customers get the nearest centre (predict)
+
+So test customers never shape the clusters, and the clusters can be scored on test later.
+
+Writes to results/<dataset>/kmeans_<embed>/ (plus _seed<N> when --seed is not 0):
+
+    assignments.csv   user_id, role, cluster  (all customers, dev and test)
+    clusters.md       per cluster: dev and test sizes, top words, 3 dev customers near the centre
+    scores.csv        silhouette score on dev for each k tried
 
 Run from the project folder (persona-study):
 
     py src/kmeans_baseline.py data/processed/beauty_and_personal_care/sample_customers.csv
     py src/kmeans_baseline.py data/processed/beauty_and_personal_care/sample_customers.csv --embed st
 
---embed tfidf (default) needs scikit-learn only. --embed st uses the
-all-MiniLM-L6-v2 sentence embedding model, which needs sentence-transformers.
-The [date | brand | $price | stars] tags are removed before embedding, so groups
-come from what customers write, not from brand names or ratings.
+--k is 8 by default (Grace's choice, to match 8 personas). --k 4-10 tries a range and keeps
+the best silhouette on dev, for exploration only.
+--embed tfidf (default) needs scikit-learn only. --embed st uses the all-MiniLM-L6-v2
+sentence embedding model (sentence-transformers); it reads only the first 256 word pieces
+of each history.
+The [date | brand | $price | stars] tags are removed before embedding, as for every method.
 
-The functions (load_customers, embed, fit_kmeans, describe_clusters) can also be
-imported from a notebook: `from kmeans_baseline import embed, fit_kmeans`.
+The functions can also be imported from a notebook: `from kmeans_baseline import embed`.
 """
 import argparse
 import csv
@@ -45,21 +54,33 @@ def strip_tags(history):
     return TAG.sub("", history)
 
 
-def load_customers(path):
-    """Return (user_ids, texts) from a customers csv, with tags removed."""
+def load_customers(path, split_csv):
+    """Return (user_ids, texts, roles) for the customers in split.csv, tags removed.
+
+    Checks that split.csv and the customers csv hold exactly the same customers.
+    """
+    roles = {r["user_id"]: r["role"] for r in csv.DictReader(open(split_csv, encoding="utf-8"))}
     rows = list(csv.DictReader(open(path, encoding="utf-8")))
-    return [r["user_id"] for r in rows], [strip_tags(r["history"]) for r in rows]
+    ids = [r["user_id"] for r in rows]
+    assert len(ids) == len(set(ids)), "duplicate user_id in customers csv"
+    assert set(ids) == set(roles), (f"customers csv and split.csv differ: "
+                                    f"{len(set(ids) - set(roles))} not in split, "
+                                    f"{len(set(roles) - set(ids))} not in customers")
+    return ids, [strip_tags(r["history"]) for r in rows], np.array([roles[u] for u in ids])
 
 
-def embed(texts, method="tfidf", seed=0):
-    """Return (X, tfidf, words): unit-length vectors, the fitted TF-IDF, and its matrix.
+def embed(texts, dev, method="tfidf", seed=0):
+    """Return (X, tfidf, words) for all customers, fitting only on the dev rows.
 
-    The TF-IDF matrix is always built, because describe_clusters uses it for top words.
+    X: unit-length vectors. tfidf: the TF-IDF fitted on dev. words: its matrix for all
+    customers (describe_clusters uses it for top words).
     """
     tfidf = TfidfVectorizer(stop_words="english", min_df=3, max_df=0.5, sublinear_tf=True)
-    words = tfidf.fit_transform(texts)
+    tfidf.fit([t for t, d in zip(texts, dev) if d])
+    words = tfidf.transform(texts)
     if method == "tfidf":
-        X = TruncatedSVD(n_components=100, random_state=seed).fit_transform(words)
+        svd = TruncatedSVD(n_components=100, random_state=seed).fit(words[dev])
+        X = svd.transform(words)
     elif method == "st":
         from sentence_transformers import SentenceTransformer
         X = SentenceTransformer("all-MiniLM-L6-v2").encode(texts, batch_size=32, show_progress_bar=True)
@@ -68,20 +89,20 @@ def embed(texts, method="tfidf", seed=0):
     return normalize(X), tfidf, words
 
 
-def fit_kmeans(X, ks=range(4, 11), seed=0):
-    """Fit k-means for each k. Return (best_k, labels, {k: silhouette})."""
-    scores, labels = {}, {}
+def fit_kmeans(X_dev, ks, seed=0):
+    """Fit k-means on dev for each k. Return (best_k, fitted model, {k: dev silhouette})."""
+    scores, models = {}, {}
     for k in ks:
-        km = KMeans(n_clusters=k, n_init=10, random_state=seed).fit(X)
-        scores[k] = silhouette_score(X, km.labels_)
-        labels[k] = km.labels_
-        print(f"  k={k}: silhouette {scores[k]:.3f}")
+        km = KMeans(n_clusters=k, n_init=10, random_state=seed).fit(X_dev)
+        scores[k] = silhouette_score(X_dev, km.labels_)
+        models[k] = km
+        print(f"  k={k}: silhouette on dev {scores[k]:.3f}")
     best = max(scores, key=scores.get)
-    return best, labels[best], scores
+    return best, models[best], scores
 
 
-def describe_clusters(labels, X, tfidf, words, ids, texts, n_words=15, n_examples=3):
-    """Return a list of dicts: cluster, size, top_words, examples [(user_id, snippet)]."""
+def describe_clusters(labels, X, words, tfidf, ids, texts, n_words=15, n_examples=3):
+    """Per cluster: size, top words, examples nearest the centre. Pass dev rows only."""
     vocab = np.array(tfidf.get_feature_names_out())
     out = []
     for c in sorted(set(labels.tolist())):
@@ -89,12 +110,8 @@ def describe_clusters(labels, X, tfidf, words, ids, texts, n_words=15, n_example
         top = vocab[np.asarray(words[members].mean(axis=0)).ravel().argsort()[::-1][:n_words]]
         centre = X[members].mean(axis=0)
         near = members[np.argsort(-(X[members] @ centre))[:n_examples]]
-        out.append({
-            "cluster": c,
-            "size": len(members),
-            "top_words": list(top),
-            "examples": [(ids[i], " ".join(texts[i].split())[:400]) for i in near],
-        })
+        out.append({"cluster": c, "size": len(members), "top_words": list(top),
+                    "examples": [(ids[i], " ".join(texts[i].split())[:400]) for i in near]})
     return out
 
 
@@ -102,44 +119,56 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("customers_csv")
     ap.add_argument("--embed", choices=["tfidf", "st"], default="tfidf")
-    ap.add_argument("--k", default="4-10", help="one k, or a range like 4-10")
+    ap.add_argument("--k", default="8", help="one k (default 8), or a range like 4-10")
     ap.add_argument("--out", default=None,
-                    help="output folder (default: results/<dataset>/kmeans_<embed>)")
+                    help="output folder (default: results/<dataset>/kmeans_<embed>[_seed<N>])")
     ap.add_argument("--seed", type=int, default=0)
     a = ap.parse_args()
 
-    ids, texts = load_customers(a.customers_csv)
+    split_csv = os.path.join(os.path.dirname(a.customers_csv), "split.csv")
+    ids, texts, roles = load_customers(a.customers_csv, split_csv)
+    dev = roles == "dev"
     dataset = os.path.basename(os.path.dirname(os.path.abspath(a.customers_csv)))
-    out = a.out or os.path.join(ROOT, "results", dataset, f"kmeans_{a.embed}")
+    out = a.out or os.path.join(ROOT, "results", dataset,
+                                f"kmeans_{a.embed}" + (f"_seed{a.seed}" if a.seed else ""))
     os.makedirs(out, exist_ok=True)
-    print(f"{len(ids):,} customers from {a.customers_csv}")
+    print(f"{len(ids):,} customers ({dev.sum():,} dev, {(~dev).sum():,} test) from {a.customers_csv}")
 
     t0 = time.time()
-    X, tfidf, words = embed(texts, a.embed, a.seed)
+    X, tfidf, words = embed(texts, dev, a.embed, a.seed)
     embed_s = time.time() - t0
-    print(f"embedded with {a.embed} in {embed_s:.1f}s")
+    print(f"embedded with {a.embed} in {embed_s:.1f}s (fitted on dev)")
 
     lo, _, hi = a.k.partition("-")
     t0 = time.time()
-    best, labels, scores = fit_kmeans(X, range(int(lo), int(hi or lo) + 1), a.seed)
+    best, km, scores = fit_kmeans(X[dev], range(int(lo), int(hi or lo) + 1), a.seed)
+    labels = km.predict(X)  # dev: same as km.labels_; test: nearest dev centre
+    assert (labels[dev] == km.labels_).all()
     cluster_s = time.time() - t0
-    print(f"best k={best}; clustering took {cluster_s:.1f}s")
+    print(f"k={best}; clustering took {cluster_s:.1f}s")
 
     with open(os.path.join(out, "scores.csv"), "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
-        w.writerow(["k", "silhouette"])
+        w.writerow(["k", "silhouette_dev"])
         w.writerows((k, f"{s:.4f}") for k, s in scores.items())
     with open(os.path.join(out, "assignments.csv"), "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
-        w.writerow(["user_id", "cluster"])
-        w.writerows(zip(ids, labels.tolist()))
+        w.writerow(["user_id", "role", "cluster"])
+        w.writerows(zip(ids, roles.tolist(), labels.tolist()))
 
-    L = [f"# k-means clusters ({a.embed}, k={best})", "",
-         f"{len(ids):,} customers | embed {embed_s:.1f}s | cluster {cluster_s:.1f}s | "
-         f"silhouette {scores[best]:.3f}", ""]
-    for c in describe_clusters(labels, X, tfidf, words, ids, texts):
-        L += [f"## Cluster {c['cluster']}: {c['size']:,} customers ({c['size'] / len(ids):.0%})",
-              f"Top words: {', '.join(c['top_words'])}", "", "Closest to the centre:"]
+    n_test = np.bincount(labels[~dev], minlength=best)
+    dev_idx = np.where(dev)[0]
+    L = [f"# k-means clusters ({a.embed}, k={best}, seed {a.seed})", "",
+         f"Fit on {dev.sum():,} dev customers; {(~dev).sum():,} test customers assigned to the "
+         f"nearest centre. Embed {embed_s:.1f}s | cluster {cluster_s:.1f}s | "
+         f"silhouette on dev {scores[best]:.3f}", "",
+         "Top words and examples come from dev customers only.", ""]
+    for c in describe_clusters(km.labels_, X[dev], words[dev], tfidf,
+                               [ids[i] for i in dev_idx], [texts[i] for i in dev_idx]):
+        t = n_test[c["cluster"]]
+        L += [f"## Cluster {c['cluster']}: {c['size']:,} dev ({c['size'] / dev.sum():.0%}), "
+              f"{t:,} test ({t / (~dev).sum():.0%})",
+              f"Top words: {', '.join(c['top_words'])}", "", "Closest to the centre (dev):"]
         L += [f"- `{uid}`: {snip}" for uid, snip in c["examples"]]
         L.append("")
     with open(os.path.join(out, "clusters.md"), "w", encoding="utf-8") as f:
