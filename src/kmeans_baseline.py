@@ -11,7 +11,7 @@ that learns from the data is fit on the **dev** customers only, then applied to 
 So test customers never shape the clusters, and the clusters can be scored on test later.
 
 Writes to results/<dataset>/method1_kmeans_bottom-up/<tfidf|minilm>/ (plus _seed<N> when
---seed is not 0):
+--seed is not the study seed, 2026):
 
     assignments.csv   user_id, role, cluster  (all customers, dev and test)
     clusters.md       per cluster: dev and test sizes, top words, 3 dev customers near the centre
@@ -49,6 +49,7 @@ csv.field_size_limit(min(sys.maxsize, 2**31 - 1))
 TAG = re.compile(r"^\[[^\]]*\]\s*", re.M)
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EMBED_FOLDERS = {"tfidf": "tfidf", "st": "minilm"}  # --embed value -> results subfolder
+STUDY_SEED = 2026  # Grace, 2026-12-05: seed 2026 for every method setting
 
 
 def strip_tags(history):
@@ -123,8 +124,8 @@ def main():
     ap.add_argument("--embed", choices=["tfidf", "st"], default="tfidf")
     ap.add_argument("--k", default="8", help="one k (default 8), or a range like 4-10")
     ap.add_argument("--out", default=None,
-                    help="output folder (default: results/<dataset>/kmeans_<embed>[_seed<N>])")
-    ap.add_argument("--seed", type=int, default=0)
+                    help="output folder (default: results/<dataset>/method1_kmeans_bottom-up/<embed>[_seed<N>])")
+    ap.add_argument("--seed", type=int, default=STUDY_SEED)
     a = ap.parse_args()
 
     split_csv = os.path.join(os.path.dirname(a.customers_csv), "split.csv")
@@ -132,7 +133,7 @@ def main():
     dev = roles == "dev"
     dataset = os.path.basename(os.path.dirname(os.path.abspath(a.customers_csv)))
     out = a.out or os.path.join(ROOT, "results", dataset, "method1_kmeans_bottom-up",
-                                EMBED_FOLDERS[a.embed] + (f"_seed{a.seed}" if a.seed else ""))
+                                EMBED_FOLDERS[a.embed] + (f"_seed{a.seed}" if a.seed != STUDY_SEED else ""))
     os.makedirs(out, exist_ok=True)
     print(f"{len(ids):,} customers ({dev.sum():,} dev, {(~dev).sum():,} test) from {a.customers_csv}")
 
