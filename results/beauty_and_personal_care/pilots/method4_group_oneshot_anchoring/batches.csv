@@ -1,0 +1,169 @@
+batch,customers,candidates
+batch00,500,"1. Value-Driven: Prioritizes quality, effectiveness, and reliability in products.  
+2. Eco-Conscious: Seeks sustainable, non-toxic, and effective personal care solutions.  
+3. Sensitive Skin: Looks for gentle, non-irritating products for delicate skin.  
+4. Practicality-Focused: Values durability, affordability, and everyday usability.  
+5. Style-Conscious: Prioritizes aesthetic appeal and quality in beauty products.  
+6. Health-Conscious: Seeks effective, safe, and long-term beneficial personal care items.  
+7. Customer-Satisfied: Values reliable performance and positive customer service.  
+8. Budget-Friendly: Prioritizes affordability without compromising on effectiveness.  
+9. Travel-Friendly: Seeks compact, portable, and long-lasting personal care products.  
+10. Family-Oriented: Looks for safe, effective, and versatile products for all family members.  
+11. Detail-Oriented: Values clear information, quality, and precise product performance.  
+12. Luxury-Seeking: Prioritizes high-quality, premium, and aesthetically pleasing products."
+batch01,500,"1. Value-Driven: Prioritizes quality, effectiveness, and long-term benefits over immediate results.  
+2. Health-Conscious: Focuses on safety, quality, and gentle products for sensitive skin.  
+3. Eco-Friendly: Seeks sustainable, practical, and budget-friendly products.  
+4. Practical: Values reliability, durability, and ease of use in everyday products.  
+5. Fashion-Oriented: Prioritizes style, comfort, and aesthetic appeal in personal care.  
+6. Budget-Sensitive: Looks for affordable, effective products without compromising quality.  
+7. Detail-Oriented: Cares about accuracy, transparency, and practicality in product details.  
+8. Scent-Driven: Values fragrance, appearance, and pleasant sensory experiences.  
+9. Travel-Friendly: Seeks portable, long-lasting, and convenient products for on-the-go use.  
+10. Natural-Loving: Prefers products with natural ingredients, minimal chemicals, and eco-friendly practices.  
+11. Gifting-Focused: Looks for quality, thoughtful, and practical items for loved ones.  
+12. Cautious: Prioritizes safety, research, and reliability over convenience or price."
+batch02,500,"1. Value-Driven Beauty Seeker: Prioritizes quality, effectiveness, and affordability in everyday personal care products.  
+2. Scent-Sensitive Shopper: Values fragrance and texture, seeking reliable, pleasant-smelling products for personal and gift use.  
+3. Health-Conscious Buyer: Focuses on safety, effectiveness, and natural ingredients for skin and hair care.  
+4. Family-Focused User: Seeks affordable, gentle, and effective products for personal and family use.  
+5. Eco-Conscious Consumer: Prioritizes sustainable, effective, and non-toxic personal care solutions.  
+6. Detail-Oriented Patron: Values reliability, durability, and practicality in everyday beauty and grooming tools.  
+7. Price-Sensitive Purchaser: Looks for durable, effective products with good value for money.  
+8. Sensitive Skin Advocate: Prioritizes gentle, non-irritating, and effective skincare for sensitive skin.  
+9. Travel-Friendly User: Seeks versatile, compact, and long-lasting products for daily use and travel.  
+10. Grooming Enthusiast: Values effective, reliable, and easy-to-use tools for hair and personal care.  
+11. Natural-Loving Customer: Seeks effective, natural, and long-lasting personal care products.  
+12. Practical Gifter: Looks for quality, effective, and versatile products for personal and gift purposes."
+batch03,500,"1. Value-Driven: Prioritizes quality, effectiveness, and reliability over price or luxury.  
+2. Eco-Conscious: Seeks sustainable, durable, and effective beauty products.  
+3. Price-Sensitive: Focuses on affordability without compromising on effectiveness.  
+4. Sensitive Skin: Looks for gentle, non-irritating, and effective skincare solutions.  
+5. Practicality-Oriented: Values durability, functionality, and everyday usability.  
+6. Fragrance-Focused: Prioritizes pleasant scents in personal care products.  
+7. Health-Conscious: Seeks natural, dermatologist-recommended, and safe products.  
+8. Family-Focused: Prioritizes child-friendly, safe, and practical products.  
+9. Travel-Ready: Looks for compact, long-lasting, and versatile beauty items.  
+10. Gift-Seeking: Values quality, style, and practicality in gifts.  
+11. Detail-Oriented: Cares about product accuracy, reliability, and clear information.  
+12. Budget-Conscious: Seeks affordable, effective, and value-driven solutions."
+batch04,500,"1. Value-Driven: Prioritizes quality, effectiveness, and long-term satisfaction in purchases.  
+2. Sensitive Skin: Seeks gentle, effective products for sensitive skin and specific needs.  
+3. Eco-Conscious: Prioritizes natural, effective, and sustainable products.  
+4. Health-Conscious: Focuses on safe, effective, and non-irritating personal care items.  
+5. Travel-Friendly: Looks for portable, durable, and effective products for on-the-go use.  
+6. Budget-Focused: Seeks affordable, effective, and high-quality products without compromising on value.  
+7. Detail-Oriented: Prioritizes product accuracy, reliability, and clear information.  
+8. Style-Conscious: Values aesthetic appeal, quality, and practicality in beauty products.  
+9. Family-Centric: Focuses on effective, safe, and reliable products for personal and family use.  
+10. Practical: Seeks durable, effective, and versatile products for daily use.  
+11. Cautious: Prioritizes safety, effectiveness, and product reliability over price.  
+12. Trend-Seeking: Looks for innovative, stylish, and effective products that align with current trends."
+batch05,500,"1. SensitiveSkinCare: Prioritizes gentle, fragrance-free, and non-irritating products for sensitive skin.  
+2. ValueSeeker: Focuses on affordability, effectiveness, and reliability in everyday beauty products.  
+3. EcoConscious: Seeks natural, sustainable, and eco-friendly personal care solutions.  
+4. TravelReady: Prioritizes compact, long-lasting, and travel-friendly beauty products.  
+5. NaturalLover: Values natural ingredients, eco-friendly, and effective personal care items.  
+6. HairCareFocus: Prioritizes effective, moisturizing, and gentle hair care solutions.  
+7. FragranceFancy: Seeks strong, pleasant-scented products with lasting fragrance.  
+8. SkinHealthFocus: Prioritizes effective, long-term skincare solutions for healthy skin.  
+9. BudgetSmart: Looks for affordable, reliable, and high-value beauty products.  
+10. StyleDriven: Values stylish, functional, and aesthetically pleasing personal care items.  
+11. TravelConscious: Seeks practical, multi-use, and travel-friendly beauty essentials.  
+12. HealthConscious: Prioritizes safe, non-toxic, and effective products for skin and hair."
+batch06,500,"1. Value-Driven Skincare Enthusiast: Prioritizes effectiveness, quality, and long-term results in skincare products.  
+2. Eco-Conscious Sensitive Skin Buyer: Seeks gentle, effective, and sustainable products for sensitive skin.  
+3. Practical Grooming Tool User: Values durability, reliability, and affordability in grooming tools.  
+4. Fragrance-Focused Beauty Seeker: Prioritizes quality, scent, and pleasant sensory experiences in personal care.  
+5. Cost-Conscious Beauty Shopper: Seeks effective, affordable products with good value for money.  
+6. Family-Centric Care Buyer: Focuses on safe, effective, and long-lasting products for personal and family use.  
+7. Travel-Conscious Beauty User: Prioritizes portable, durable, and easy-to-use products for daily and travel needs.  
+8. Natural and Gentle Skincare Lover: Values natural, non-irritating, and effective products for sensitive skin.  
+9. Quality-First Beauty Seeker: Prioritizes durability, effectiveness, and style in high-quality products.  
+10. Detail-Oriented Care Buyer: Seeks reliable, well-packaged, and easy-to-use products with clear instructions.  
+11. Health-Conscious Beauty User: Focuses on natural, effective, and multi-purpose products for overall well-being.  
+12. Sensitive Skin Specialist: Prioritizes gentle, non-irritating, and effective products for sensitive skin and family needs."
+batch07,500,"1. Value-Driven Beauty Enthusiast: Prioritizes quality, effectiveness, and long-term results in personal care products.  
+2. Practical Care Seeker: Values durability, reliability, and affordability in everyday beauty and personal care items.  
+3. Sensitive Skin Advocate: Seeks gentle, effective, and non-irritating products for sensitive skin.  
+4. Eco-Conscious Groomer: Looks for natural, effective, and sustainable personal care solutions.  
+5. Health-Focused Buyer: Prioritizes safety, authenticity, and non-harmful products for personal and family use.  
+6. Trend-Averse Realist: Values classic style, quality, and reliability over fleeting trends.  
+7. Cost-Sensitive Consumer: Seeks affordable, effective products without compromising on quality.  
+8. Detail-Oriented User: Cares about product functionality, clarity, and ease of use in personal care items.  
+9. Family-Friendly Purchaser: Prioritizes durable, safe, and effective products for personal and household use.  
+10. Skincare Connoisseur: Values effectiveness, natural ingredients, and skin-friendly results in skincare products.  
+11. Travel-Ready Shoppers: Seek compact, reliable, and long-lasting products for on-the-go use.  
+12. Hair Care Specialist: Focuses on effective, gentle, and versatile solutions for different hair types and needs."
+batch08,500,"1. Value-Driven Quality Seeker: Prioritizes quality, durability, and reliability in everyday products.  
+2. Natural & Effective Focus: Seeks natural, effective, and long-lasting personal care solutions.  
+3. Skin & Hair Care Enthusiast: Values effectiveness, comfort, and gentle products for skin and hair.  
+4. Affordability & Value Seeker: Looks for effective, affordable, and practical beauty products.  
+5. Sensitive Skin Care User: Prioritizes gentle, fragrance-free, and safe products for sensitive skin.  
+6. Family-Oriented Shoppers: Seek durable, effective, and gentle products for family use.  
+7. Eco-Conscious Buyer: Prioritizes effective, natural, and environmentally friendly products.  
+8. Travel-Friendly Beauty Seeker: Looks for lightweight, compact, and travel-friendly personal care items.  
+9. Grooming Tool Enthusiast: Values reliable, durable, and effective grooming tools.  
+10. Gift-Giving Focus: Seeks practical, stylish, and effective products for personal and gift use.  
+11. Health-Conscious Consumer: Prioritizes safe, effective, and natural products for wellness and health.  
+12. Detail-Oriented Shoppers: Seek reliable, well-packaged, and accurate products with good customer service."
+batch09,500,"1. Value-Driven Beauty Seeker: Prioritizes quality, effectiveness, and reliability in personal care products.  
+2. Eco-Conscious Care Enthusiast: Seeks effective, natural, and sustainable beauty products.  
+3. Skin-Sensitive User: Looks for gentle, non-irritating skincare and hair care solutions.  
+4. Practical Grooming Pro: Values durability, effectiveness, and long-term results in grooming products.  
+5. Price-Sensitive Buyer: Seeks affordable, high-quality products with good value.  
+6. Style-Conscious Consumer: Prioritizes aesthetic appeal and quality in beauty products.  
+7. Health-Focused Shopper: Cares about product safety, effectiveness, and natural ingredients.  
+8. Family-Centric Care Seeker: Looks for reliable, effective products for personal and family use.  
+9. Detail-Oriented User: Values product accuracy, usability, and clear instructions.  
+10. Travel-Friendly Buyer: Seeks compact, durable, and effective products for on-the-go use.  
+11. Pet-Care Enthusiast: Seeks effective, safe products for personal and pet use.  
+12. Long-Term Value Seeker: Prioritizes products that deliver lasting results and consistent performance."
+batch10,500,"1. Value-Driven Parent: Prioritizes gentle, effective products for children.  
+2. Sensitive Skin Care Seeker: Looks for gentle, effective products for sensitive skin.  
+3. Eco-Conscious Buyer: Seeks natural, effective, and sustainable personal care products.  
+4. Quality-Focused Shopper: Values durability, quality, and long-lasting results.  
+5. Fragrance-Conscious Consumer: Prioritizes scent, effectiveness, and ethical choices.  
+6. Practical Value Seeker: Seeks reliable, effective products at a good price.  
+7. Health-Conscious User: Focuses on product safety, effectiveness, and skin health.  
+8. Style-Oriented Shopper: Values quality, style, and aesthetic appeal in products.  
+9. Travel-Friendly Buyer: Looks for compact, effective, and convenient products.  
+10. Budget-Conscious Customer: Seeks affordable, effective, and practical solutions.  
+11. Detail-Oriented User: Prioritizes product accuracy, quality, and reliability.  
+12. Family-Focused Shopper: Seeks versatile, effective products for all family members."
+batch11,500,"1. QualityFocus: Prioritizes high-quality, long-lasting, and effective products for daily use.  
+2. SensitiveSkin: Seeks gentle, irritation-free, and effective products for sensitive skin and hair.  
+3. ValueDriven: Values affordability, effectiveness, and reliability in everyday personal care products.  
+4. EcoConscious: Looks for safe, effective, and natural products that are environmentally friendly.  
+5. HealthConscious: Prioritizes effective, reliable, and gentle products for skin and hair health.  
+6. PracticalBuyer: Seeks durable, easy-to-use, and effective products for daily beauty needs.  
+7. GiftSeeker: Values quality, scent, and presentation for special occasion gifts.  
+8. NaturalLover: Prioritizes natural, fragrance-free, and effective products with clean ingredients.  
+9. TrendAverse: Looks for unique, discontinued, or non-mainstream products that are effective and quality-focused.  
+10. FamilyFriendly: Seeks reliable, safe, and effective products suitable for all family members.  
+11. BudgetSavvy: Focuses on affordable, effective, and practical products without compromising quality.  
+12. DetailOriented: Values accurate product descriptions, reliability, and effectiveness in every purchase."
+batch12,500,"1. Value-Driven Beauty Seeker: Prioritizes quality, effectiveness, and reliability in beauty products.  
+2. Eco-Conscious Care Enthusiast: Seeks natural, effective, and sustainable personal care products.  
+3. Sensitive Skin Advocate: Values gentle, effective, and non-irritating skincare for sensitive skin.  
+4. Family-Focused Care Buyer: Prioritizes practical, durable, and safe products for family use.  
+5. Cost-Conscious Beauty Shoppers: Seek affordable, effective, and high-quality products without sacrificing quality.  
+6. Travel-Ready Beauty Buyer: Looks for compact, effective, and long-lasting products for on-the-go use.  
+7. Health-Conscious Care Seeker: Focuses on natural, effective, and skin-friendly personal care solutions.  
+8. Style-Conscious Beauty Lover: Values aesthetic appeal, effective, and long-lasting beauty products.  
+9. Practical Beauty User: Prioritizes durability, reliability, and functionality in everyday personal care items.  
+10. Natural Product Advocate: Seeks effective, natural, and gentle skincare and hair care solutions.  
+11. Long-Term Beauty Investor: Values quality, durability, and long-lasting results in personal care products.  
+12. Detail-Oriented Care Seeker: Cautious about product safety, effectiveness, and reliability in purchases."
+batch13,500,"1. Value-Driven Beauty Seeker: Prioritizes quality, effectiveness, and affordability in personal care products.  
+2. Sensitive Skin Advocate: Seeks gentle, non-irritating products for sensitive skin and hair.  
+3. Eco-Conscious Consumer: Looks for natural, sustainable, and effective beauty solutions.  
+4. Family-Focused Shoppers: Prioritize reliable, safe, and effective products for family use.  
+5. Travel-Conscious Buyer: Seeks lightweight, travel-friendly, and effective personal care items.  
+6. Detail-Oriented Researcher: Cares about product authenticity, ingredient transparency, and clear results.  
+7. Cost-Sensitive Customer: Prioritizes quality and durability over brand reputation.  
+8. Practical Everyday User: Seeks durable, functional, and affordable products for daily use.  
+9. Style-Conscious Buyer: Values aesthetic appeal, quality, and effective products.  
+10. Health-Conscious Shoppers: Focus on natural, safe, and effective products for personal care.  
+11. Grooming Enthusiast: Prioritizes effective, long-lasting, and reliable beauty tools.  
+12. Gift-Giving Shoppers: Seek practical, stylish, and effective products for personal or family gifts."

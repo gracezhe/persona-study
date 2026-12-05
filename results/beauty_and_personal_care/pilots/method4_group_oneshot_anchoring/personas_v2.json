@@ -1,0 +1,38 @@
+[
+  {
+    "label": "Eco-Conscious",
+    "description": "Prioritizes sustainable, non-toxic, and effective personal care solutions."
+  },
+  {
+    "label": "Sensitive Skin",
+    "description": "Seeks gentle, non-irritating products for delicate skin."
+  },
+  {
+    "label": "Value-Driven",
+    "description": "Prioritizes quality, effectiveness, and affordability in personal care."
+  },
+  {
+    "label": "Travel-Friendly",
+    "description": "Looks for compact, portable, and long-lasting beauty products."
+  },
+  {
+    "label": "Health-Conscious",
+    "description": "Focuses on safe, natural, and effective skincare and hair care."
+  },
+  {
+    "label": "Family-Focused",
+    "description": "Seeks safe, effective, and versatile products for all family members."
+  },
+  {
+    "label": "Detail-Oriented",
+    "description": "Values clear information, reliability, and precise product performance."
+  },
+  {
+    "label": "Style-Conscious",
+    "description": "Prioritizes aesthetic appeal and quality in beauty products."
+  },
+  {
+    "label": "Not enough evidence",
+    "description": "The reviews are too short or generic to show any shopping motive, for example only 'great product', 'works fine' or 'five stars'."
+  }
+]
