@@ -32,9 +32,11 @@ Outputs:
 import argparse
 import csv
 import gzip
+import html
 import json
 import os
 import random
+import re
 import sqlite3
 import sys
 import urllib.request
@@ -51,6 +53,12 @@ WORDS_TO_TOKENS = 1.33  # rough English words -> LLM tokens
 REVIEW_COLS = ["review_id", "user_id", "product_id", "rating", "brand", "price", "date",
                "verified_purchase", "helpful_vote", "title", "text"]
 CUSTOMER_COLS = ["user_id", "num_reviews", "history_words", "history"]
+BR = re.compile(r"<br\s*/?>", re.I)  # HTML line breaks in titles and text become newlines
+
+
+def clean_html(s):
+    """Turn <br /> into newlines and HTML codes such as &#34; into characters."""
+    return html.unescape(BR.sub("\n", s))
 
 csv.field_size_limit(min(sys.maxsize, 2**31 - 1))
 
@@ -258,6 +266,7 @@ def main():
                       LEFT JOIN products p ON p.product_id = r.product_id
                       ORDER BY r.user_id, r.ts""")
     for (rid, user, pid, rating, brand, price, ts, ver, helpful, title, text) in q:
+        title, text = clean_html(title), clean_html(text)
         row = (rid, user, pid, rating, brand, price, to_date(ts), bool(ver), helpful, title, text)
         rw.write(row)
         if user in sample_ids:
