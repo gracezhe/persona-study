@@ -425,10 +425,14 @@ def main(mode: str = "smoke", customers_csv: str = DEFAULT_CSV, role: str = "dev
          keep_tags: bool = False, repeats: int = 0, prompt: str = "new", method: int = 3,
          pilot: bool = False, batch_size: int = 500, merge_prompt: str = "v2",
          merge_only: bool = False, tree_configs: str = "16:2026,16:2027,16:2028,8:2026,32:2026",
-         explain_only: bool = False, from_raw: bool = False):
+         explain_only: bool = False, from_raw: bool = False, label_order: str = "original",
+         embed: str = "minilm", name_prompt: str = "v3"):
     if mode == "tree":
         configs = [tuple(int(x) for x in c.split(":")) for c in tree_configs.split(",")]
         run_tree(customers_csv, model, configs, personas_json, pilot, explain_only, from_raw)
+        return
+    if mode == "name":
+        run_name(customers_csv, model, embed, pilot, name_prompt, from_raw)
         return
     if mode == "group":
         run_group(customers_csv, model, batch_size, seed, personas_json, pilot,
@@ -451,18 +455,25 @@ def main(mode: str = "smoke", customers_csv: str = DEFAULT_CSV, role: str = "dev
             assert len({l.lower() for l in labels}) == len(labels), "labels must differ by more than case"
             if method == 4:
                 check_method4_personas(personas, personas_json)
+            if label_order != "original":  # validity check: does the label order change answers?
+                personas = personas[::-1] if label_order == "reverse" else personas[:]
+                if label_order.startswith("shuffle-"):
+                    random.Random(int(label_order.split("-")[1])).shuffle(personas)
+                assert label_order == "reverse" or label_order.startswith("shuffle-"),                     "--label-order must be original, reverse or shuffle-<seed>"
+                print("label order:", [p["label"] for p in personas])
     assert prompt in DISCOVER, f"--prompt must be one of {list(DISCOVER)}"
     sql = build_sql(mode, personas, TASK_WITH_TAGS if keep_tags else TASK, prompt)
 
     base = results_folder(customers_csv, mode, method, pilot)
     name = "smoke" if mode == "smoke" else (
         mode + ("_old-prompt" if mode == "discover" and prompt == "old" else "")
-        + ("_tags" if keep_tags else "") + f"_{role}" + (f"_n{sample}" if sample else ""))
+        + ("_tags" if keep_tags else "") + f"_{role}" + (f"_n{sample}" if sample else "")
+        + (f"_labels-{label_order}" if mode == "classify" and label_order != "original" else ""))
     settings = {"mode": mode, "method": 4 if mode == "discover" else method, "pilot": pilot,
                 "model": model, "role": role, "sample": sample, "seed": seed,
                 "rows_sent": len(rows), "histories_cut": n_cut, "max_words": max_words,
                 "keep_tags": keep_tags, "prompt": prompt if mode == "discover" else None,
-                "sql": sql, "personas": personas}
+                "sql": sql, "personas": personas, "label_order": label_order}
     print(f"{mode}: {len(rows):,} customers ({role}), model {model}, "
           f"tags {'kept' if keep_tags else 'removed'}")
 
@@ -471,15 +482,22 @@ def main(mode: str = "smoke", customers_csv: str = DEFAULT_CSV, role: str = "dev
         benchmark(rows, sql, table, model, repeats, os.path.join(base, bench_name), settings)
         return
 
-    t0 = time.time()
-    out, report, plan = run_on_gpu.remote(sql, rows, table, model, backend)
-    round_trip_s = time.time() - t0
-    missing, dupes = reconcile(rows, out)
-
     folder = os.path.join(base, name + ("_vllm" if backend == "stock_vllm" else "")
                           + ("" if backend in ("quail", "stock_vllm") else f"_{backend}"))
     os.makedirs(folder, exist_ok=True)
-    write_csv(os.path.join(folder, "assignments.csv"), out)
+    t0 = time.time()
+    out, report, plan = run_on_gpu.remote(sql, rows, table, model, backend)
+    round_trip_s = time.time() - t0
+    # save the raw GPU output before any processing, so a bug below can't lose a paid run
+    with open(os.path.join(folder, "raw_output.json"), "w", encoding="utf-8") as f:
+        json.dump({"rows": out, "report": report, "round_trip_s": round_trip_s}, f, indent=2)
+    missing, dupes = reconcile(rows, out)
+
+    if mode == "classify":
+        write_standard_classify(folder, out, report, round_trip_s, personas, personas_json, method,
+                                model, split_csv, settings, backend)
+    else:
+        write_csv(os.path.join(folder, "assignments.csv"), out)
     report |= settings | {"backend": backend, "rows_returned": len(out), "rows_missing": missing,
                           "duplicate_rows": dupes, "modal_round_trip_s": round_trip_s}
     with open(os.path.join(folder, "report.json"), "w", encoding="utf-8") as f:
@@ -855,3 +873,198 @@ def run_tree(customers_csv, model, configs, personas_json, pilot, explain_only, 
     if summary:
         write_csv(os.path.join(base, "tree_dev_summary.csv"), summary)
     print(f"\nModal round trip {round_trip_s:.0f} s; container session {out['_session_s']:.0f} s")
+
+
+def write_standard_classify(folder, out, report, round_trip_s, personas, personas_json, method,
+                            model, split_csv, settings, backend):
+    """Write the standard assignments.csv + run.json (src/run_record.py) for a classify run.
+
+    Method 3: one step (classify). Method 4: discover + tree + classify, read from the saved
+    reports, so run.json's totals cover the whole method. Every returned persona must be one
+    of the offered labels; anything else stops the script (after raw_output.json is saved).
+    """
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import run_record  # local only: Modal's container doesn't have this file
+    allowed = {p["label"] for p in personas}
+    labels = {}
+    for r in out:
+        user = r.get("user_id", r.get("c.user_id"))
+        persona = r.get("persona", r.get("c.persona"))
+        labels[user] = persona
+    bad = {p for p in labels.values() if p not in allowed}
+    assert not bad, f"labels outside the persona list: {sorted(map(str, bad))[:5]}"
+    counts = run_record.write_assignments(folder, labels, split_csv)
+    n_nee = sum(p == NOT_ENOUGH for p in labels.values())
+
+    steps = []
+    if method == 4:
+        m4 = os.path.dirname(os.path.dirname(os.path.abspath(personas_json)))
+        disc = json.load(open(os.path.join(m4, "discover_dev", "report.json"), encoding="utf-8"))
+        steps.append(run_record.quail_step("discover (dev)", disc, disc.get("modal_round_trip_s"),
+                                           customers=disc.get("rows_sent")))
+        tree = json.load(open(os.path.join(os.path.dirname(os.path.abspath(personas_json)), "report.json"),
+                              encoding="utf-8"))
+        steps.append(run_record.quail_step(
+            "tree merge + expand (dev)", tree["quail_report"], None,
+            query_wall_clock_s=tree["timing"]["query_wall_clock_s"],
+            note="ran in one container with 4 sensitivity configurations, so no separate Modal estimate"))
+    steps.append(run_record.quail_step(f"classify ({settings['role']})", report, round_trip_s,
+                                       backend=backend, customers=len(out)))
+    name = {3: "Quail predefined (LEK personas)", 4: "Quail discovered"}[method]
+    run_record.write_run(
+        folder, method=method, name=name, approach="top-down" if method == 3 else "bottom-up",
+        model=model, seed=2026 if method == 4 else None,
+        settings={k: v for k, v in settings.items() if k not in ("sql",)} | {"personas_file": personas_json},
+        steps=steps, customers=counts,
+        extra={"persona_counts": {p: sum(v == p for v in labels.values()) for p in sorted(allowed)},
+               "not_enough_evidence": n_nee, "not_enough_evidence_share": round(n_nee / len(labels), 4)})
+
+
+# Method 2 (--mode name): name each k-means cluster as a customer persona with AI.MAP.
+# Same answer format and description length as Method 4's final personas, so the two
+# methods' personas can be compared and used the same way. 8 independent calls, one per
+# cluster (the namer does not see the other clusters).
+NAME_CLUSTER = {
+    # v1 (2026-12-05): each cluster named on its own. Gave generic, repeated names (MiniLM: 4 of
+    # 8 "...Value-Driven / Budget-Conscious Beauty Enthusiasts"), so it was revised once (the one
+    # revision agreed for Method 2). Results kept in pilots/method2_naming_v1/.
+    "v1": ("Above are the most frequent words and 20 example customers from one group of Amazon "
+           "beauty and personal care customers, found by clustering their reviews. Name this group "
+           "as a customer persona and describe it in 25 to 40 words: what these customers care "
+           "about and why they buy. Answer in one line, as the persona's name, a colon, and the "
+           "description. Write nothing else."),
+    # v2 (Grace, 2026-12-05): the namer also sees every group's top words and is asked what sets
+    # this group apart, like the distinctness rule in Method 4's final merge.
+    "v2": ("Above are the most frequent words of all 8 groups of Amazon beauty and personal care "
+           "customers, found by clustering their reviews, followed by 20 example customers from one "
+           "of them. Name that group as a customer persona and describe it in 25 to 40 words: what "
+           "these customers care about, why they buy, and what sets them apart from the other 7 "
+           "groups. Answer in one line, as the persona's name, a colon, and the description. Do not "
+           "use quotation marks. Write nothing else."),
+    # v3 (Grace, 2026-12-07): format-only fix to v2. v2's input numbered the groups ("the group
+    # to name is group 7"), so 4 of 8 names per version came back as "Group 3 Persona" etc.
+    # v3 lists the other groups without numbers, marks the target "The group to name", and asks
+    # for a 2-5 word persona name. Same content instruction as v2; v2 + v3 = Method 2's one revision.
+    "v3": ("Above are the most frequent words of all 8 groups of Amazon beauty and personal care "
+           "customers, found by clustering their reviews, followed by the most frequent words and 20 "
+           "example customers of one of them, marked \"The group to name\". Name that group as a customer persona and "
+           "describe it in 25 to 40 words: what these customers care about, why they buy, and what "
+           "sets them apart from the other 7 groups. Answer in one line: start with a short persona "
+           "name of 2 to 5 words that describes these customers, not a group number, then a colon, "
+           "then the description. Do not use quotation marks. Write nothing else."),
+}
+EMBED_DIRS = {"tfidf": "tfidf", "minilm": "minilm"}
+NAME_PROMPT_OFFICIAL = "v3"  # the version whose results are Method 2; others go to pilots/
+
+
+def naming_doc(cluster, all_clusters=None, numbered=True):
+    """The text the namer reads for one cluster: (v2, v3) every group's top words, then this
+    cluster's top words and its 20 members' reviews. v2 numbers the groups; v3 doesn't."""
+    parts = []
+    if all_clusters and numbered:
+        parts += ["Most frequent words in each of the 8 groups:"]
+        parts += [f"Group {c['cluster']}: " + ", ".join(c["top_words"]) for c in all_clusters]
+        parts += ["", f"The group to name is group {cluster['cluster']}.", ""]
+    elif all_clusters:
+        parts += ["Most frequent words in each of the 8 groups:"]
+        parts += ["- " + ", ".join(c["top_words"]) for c in all_clusters]
+        parts += ["", "The group to name:", ""]
+    parts += ["Most frequent words: " + ", ".join(cluster["top_words"]), "", "Customers in this group:"]
+    for n, m in enumerate(cluster["members"], 1):
+        parts += [f"Customer {n}: {m['text']}", ""]
+    return "\n".join(parts)
+
+
+def parse_name_answer(answer):
+    """Parse a namer answer into {label, description}: strips quotation marks, and accepts a
+    dash (" - " or " – ") when there is no colon. None if it can't be parsed."""
+    text = answer.strip().replace("“", '"').replace("”", '"')
+    parsed = parse_personas(text.replace('"', ""))
+    if parsed:
+        return parsed[0]
+    m = re.match(r"^\s*(.{2,80}?)\s+[–—-]\s+(.{10,})$", text.replace('"', ""), re.S)
+    return {"label": m.group(1).strip(), "description": m.group(2).strip()} if m else None
+
+
+def run_name(customers_csv, model, embed, pilot, name_prompt="v3", from_raw=False):
+    """Method 2: read Method 1's naming_input.json, name the 8 clusters with one AI.MAP query,
+    and write method2_kmeans-quail_bottom-up/<embed>/ with the standard files.
+    Superseded prompt versions (v1, v2) write to pilots/method2_naming_<v>/<embed>/ instead.
+    from_raw reprocesses that folder's saved raw_output.json without the GPU."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import run_record
+    dataset_dir = os.path.join(ROOT, "results", os.path.basename(os.path.dirname(os.path.abspath(customers_csv))))
+    m1 = os.path.join(dataset_dir, "method1_kmeans_bottom-up", EMBED_DIRS[embed])
+    clusters = json.load(open(os.path.join(m1, "naming_input.json"), encoding="utf-8"))
+    assert name_prompt in NAME_CLUSTER, f"--name-prompt must be one of {list(NAME_CLUSTER)}"
+    if name_prompt != NAME_PROMPT_OFFICIAL:  # superseded versions are kept as pilots
+        folder = os.path.join(dataset_dir, "pilots", f"method2_naming_{name_prompt}", EMBED_DIRS[embed])
+    else:
+        folder = os.path.join(dataset_dir, *(["pilots"] if pilot else []), "method2_kmeans-quail_bottom-up",
+                              EMBED_DIRS[embed])
+    os.makedirs(folder, exist_ok=True)
+
+    rows = [{"id": f"cluster{c['cluster']}",
+             "text": naming_doc(c, clusters if name_prompt in ("v2", "v3") else None,
+                                numbered=name_prompt == "v2")} for c in clusters]
+    sql = f"""
+            SELECT g.id AS cluster, AI.MAP(g.text, {sql_text(NAME_CLUSTER[name_prompt])}, 160) AS persona
+            FROM clusters g"""
+    print(f"name ({name_prompt}): {len(rows)} clusters from {m1}")
+    raw_path = os.path.join(folder, "raw_output.json")
+    if from_raw:
+        raw = json.load(open(raw_path, encoding="utf-8"))
+        out, report, round_trip_s = raw["rows"], raw["report"], raw["round_trip_s"]
+        plan = open(os.path.join(folder, "plan.txt"), encoding="utf-8").read()
+    else:
+        t0 = time.time()
+        out, report, plan = run_on_gpu.remote(sql, rows, "clusters", model, "quail")
+        round_trip_s = time.time() - t0
+        with open(raw_path, "w", encoding="utf-8") as f:
+            json.dump({"rows": out, "report": report, "round_trip_s": round_trip_s}, f, indent=2)
+    reconcile(rows, [{"id": next(iter(r.values()))} for r in out])
+
+    # parse "Name: description"; a cluster whose answer doesn't parse keeps its raw answer
+    named = {}
+    for r in out:
+        cid, answer = list(r.values())[0], (list(r.values())[1] or "").strip()
+        parsed = parse_name_answer(answer)
+        named[int(cid.replace("cluster", ""))] = parsed or {"label": f"Unparsed {cid}", "description": answer}
+    labels = [named[c]["label"] for c in sorted(named)]
+    words = [len(named[c]["description"].split()) for c in sorted(named)]
+    checks = {"clusters": len(clusters), "named": len(named),
+              "parsed": sum(not n["label"].startswith("Unparsed") for n in named.values()),
+              "labels_distinct": len({l.lower() for l in labels}) == len(labels),
+              "description_words_min": min(words), "description_words_max": max(words),
+              "name_pairs_sharing_key_word": shared_name_words(labels)}
+    write_csv(os.path.join(folder, "names.csv"),
+              [{"cluster": c, "name": named[c]["label"], "description": named[c]["description"],
+                "size_dev": next(x["size_dev"] for x in clusters if x["cluster"] == c)} for c in sorted(named)],
+              ["cluster", "name", "description", "size_dev"])
+    with open(os.path.join(folder, "personas.json"), "w", encoding="utf-8") as f:
+        json.dump([named[c] for c in sorted(named)], f, indent=2, ensure_ascii=False)
+
+    # standard files: every customer keeps its k-means cluster, now with the cluster's name.
+    # If two clusters got the same name, the cluster number is added so groups stay separate.
+    dup = {l for l in labels if labels.count(l) > 1}
+    name_of = {c: named[c]["label"] + (f" (cluster {c})" if named[c]["label"] in dup else "") for c in named}
+    with open(os.path.join(m1, "assignments.csv"), encoding="utf-8") as f:
+        m1_rows = list(csv.DictReader(f))
+    split_csv = os.path.join(os.path.dirname(customers_csv), "split.csv")
+    counts = run_record.write_assignments(
+        folder, {r["user_id"]: name_of[int(r["persona"].split()[-1])] for r in m1_rows}, split_csv)
+    m1_run = json.load(open(os.path.join(m1, "run.json"), encoding="utf-8"))
+    run_record.write_run(
+        folder, method=2, name=f"k-means + AI naming ({EMBED_DIRS[embed]})", approach="bottom-up",
+        model=f"{m1_run['model']} + {model}", seed=m1_run["seed"],
+        settings={"k": m1_run["settings"]["k"], "embed": embed, "members_per_cluster": "10 near centre + 10 random (dev)",
+                  "words_per_member": 300, "top_words": 15, "name_prompt": name_prompt,
+                  "prompt": NAME_CLUSTER[name_prompt]},
+        steps=m1_run["steps"] + [run_record.quail_step("name clusters", report, round_trip_s)],
+        customers=counts, extra={"checks": checks, "sql": sql})
+    with open(os.path.join(folder, "plan.txt"), "w", encoding="utf-8") as f:
+        f.write(plan)
+    print(f"checks: {checks}")
+    for c in sorted(named):
+        print(f"  cluster {c}: {named[c]['label']}: {named[c]['description']}")
+    print(f"wrote {folder}")

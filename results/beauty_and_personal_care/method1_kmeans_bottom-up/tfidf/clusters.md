@@ -1,6 +1,6 @@
 # k-means clusters (tfidf, k=8, seed 2026)
 
-Fit on 7,000 dev customers; 3,000 test customers assigned to the nearest centre. Embed 2.0s | cluster 0.8s | silhouette on dev 0.037
+Fit on 7,000 dev customers; 3,000 test customers assigned to the nearest centre. Embed 1.7s | cluster 0.8s | silhouette on dev 0.037
 
 Top words and examples come from dev customers only.
 

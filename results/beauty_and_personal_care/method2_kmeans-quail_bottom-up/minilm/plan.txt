@@ -1,0 +1,21 @@
+DataFusion:
+ProjectionExec: expr=[id@0 as cluster, persona@1 as persona]
+  CooperativeExec
+    ModelRegionExec: calls=[ai_map], tables=[clusters]
+
+model region:
+                                                  est. rows   rows      time   fresh tokens
+quail.ai_map                                                     8    643 ms         32,638
+  backend=quail
+  keep_kv=False
+  model=qwen3-4b-fp8
+  batching=token_based_admission
+  output=persona
+  aliases=['g']
+  expected_rows=8.0
+  estimated_seconds=0.24618623351553032
+  share_prefixes=True
+  max_answer_tokens=160
+  attention=unified
+  Scan: g                                                 8      8   1.34 ms
+    tokens=32,877, mean_document_tokens=4,109.6

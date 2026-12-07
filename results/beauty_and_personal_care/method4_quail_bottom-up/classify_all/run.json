@@ -1,0 +1,131 @@
+{
+  "method": 4,
+  "name": "Quail discovered",
+  "approach": "bottom-up",
+  "model": "qwen3-4b-fp8",
+  "seed": 2026,
+  "customers": {
+    "dev": 7000,
+    "test": 3000
+  },
+  "settings": {
+    "mode": "classify",
+    "method": 4,
+    "pilot": false,
+    "model": "qwen3-4b-fp8",
+    "role": "all",
+    "sample": 0,
+    "seed": 0,
+    "rows_sent": 10000,
+    "histories_cut": 19,
+    "max_words": 3000,
+    "keep_tags": false,
+    "prompt": null,
+    "personas": [
+      {
+        "label": "Affordability-Focused Practical Buyer",
+        "description": "This customer prioritizes cost-effective, practical solutions that meet daily needs without compromising on essential quality or performance, seeking value and reliability in everyday personal care products."
+      },
+      {
+        "label": "Value-Driven Quality Seeker",
+        "description": "This customer values durable, effective products that deliver consistent results, prioritizing reliability and safety over cost, and is drawn to brands that offer long-term quality and trustworthiness."
+      },
+      {
+        "label": "Skincare Connoisseur",
+        "description": "A Skincare Connoisseur seeks high-quality, lightweight products with added benefits, prioritizing effectiveness and skin health, and values formulations that enhance appearance while maintaining a gentle, reliable routine."
+      },
+      {
+        "label": "Eco-Conscious Natural Advocate",
+        "description": "Eco-Conscious Natural Advocate: Cares about sustainable, natural ingredients and environmentally responsible products, buying for effectiveness and ethical values, setting them apart with a commitment to both personal health and planetary well-being."
+      },
+      {
+        "label": "Travel-Friendly Convenience Seeker",
+        "description": "This customer values compact, portable products that are effective and easy to use for on-the-go care, prioritizing convenience and reliability over size or complexity. They seek solutions that fit their active lifestyle while ensuring consistent results without hassle."
+      },
+      {
+        "label": "Sensitive Skin Care Enthusiast",
+        "description": "This customer prioritizes gentle, non-irritating products for sensitive skin, seeking safety and health over trends or price, and is drawn to brands that prioritize soothing, effective, and chemical-free solutions for long-term skin wellness."
+      },
+      {
+        "label": "Trend-Aware Beauty Enthusiast",
+        "description": "This customer seeks stylish, innovative beauty products that align with current trends, valuing both cutting-edge design and proven effectiveness, setting them apart with a preference for forward-thinking, high-quality items that enhance their personal style and skincare routine."
+      },
+      {
+        "label": "Family-Oriented Care Provider",
+        "description": "Family-Oriented Care Providers prioritize safe, effective products suitable for all ages, seeking reliable solutions that work across different needs and ensure long-term care for their household. They value trust, safety, and consistency, setting them apart with a focus on family-friendly, durable, and versatile personal care choices."
+      },
+      {
+        "label": "Not enough evidence",
+        "description": "The reviews are too short or generic to show any shopping motive, for example only 'great product', 'works fine' or 'five stars'."
+      }
+    ],
+    "label_order": "original",
+    "personas_file": "results/beauty_and_personal_care/method4_quail_bottom-up/tree_dev_b16_seed2026/personas.json"
+  },
+  "steps": [
+    {
+      "step": "discover (dev)",
+      "where": "modal-h100",
+      "wall_s": 29.89,
+      "boot_s": 33.15,
+      "boot_kind": "cold",
+      "fresh_tokens": 2310120,
+      "cached_tokens": 0,
+      "usd_inference": 0.032789290608924,
+      "usd_modal_estimate": 0.08457058859467506,
+      "ai_regions": 1,
+      "customers": 7000
+    },
+    {
+      "step": "tree merge + expand (dev)",
+      "where": "modal-h100",
+      "wall_s": 10.58,
+      "boot_s": 0.0,
+      "boot_kind": "warm",
+      "fresh_tokens": 129204,
+      "cached_tokens": 0,
+      "usd_inference": 0.011594811487503,
+      "usd_modal_estimate": null,
+      "ai_regions": 6,
+      "query_wall_clock_s": 47.992539167404175,
+      "note": "ran in one container with 4 sensitivity configurations, so no separate Modal estimate"
+    },
+    {
+      "step": "classify (all)",
+      "where": "modal-h100",
+      "wall_s": 74.9,
+      "boot_s": 32.92,
+      "boot_kind": "cold",
+      "fresh_tokens": 8269967,
+      "cached_tokens": 0,
+      "usd_inference": 0.082160412880358,
+      "usd_modal_estimate": 0.13481479442977906,
+      "ai_regions": 1,
+      "backend": "quail",
+      "customers": 10000
+    }
+  ],
+  "totals": {
+    "wall_s": 115.37,
+    "fresh_tokens": 10709291,
+    "cached_tokens": 0,
+    "usd_inference": 0.12654451497678498,
+    "usd_modal_estimate": 0.21938538302445412,
+    "boot_s": 66.07
+  },
+  "created": "2026-12-05T17:55:02",
+  "code_commit": "47ecec5+changes",
+  "persona_counts": {
+    "Affordability-Focused Practical Buyer": 631,
+    "Eco-Conscious Natural Advocate": 50,
+    "Family-Oriented Care Provider": 1017,
+    "Not enough evidence": 1860,
+    "Sensitive Skin Care Enthusiast": 574,
+    "Skincare Connoisseur": 447,
+    "Travel-Friendly Convenience Seeker": 302,
+    "Trend-Aware Beauty Enthusiast": 207,
+    "Value-Driven Quality Seeker": 4912
+  },
+  "not_enough_evidence": 1860,
+  "not_enough_evidence_share": 0.186
+}

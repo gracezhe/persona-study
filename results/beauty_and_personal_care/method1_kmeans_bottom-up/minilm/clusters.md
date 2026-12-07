@@ -1,6 +1,6 @@
 # k-means clusters (st, k=8, seed 2026)
 
-Fit on 7,000 dev customers; 3,000 test customers assigned to the nearest centre. Embed 99.3s | cluster 2.0s | silhouette on dev 0.041
+Fit on 7,000 dev customers; 3,000 test customers assigned to the nearest centre. Embed 92.3s | cluster 1.5s | silhouette on dev 0.041
 
 Top words and examples come from dev customers only.
 

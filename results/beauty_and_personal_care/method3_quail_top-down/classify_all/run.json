@@ -1,0 +1,104 @@
+{
+  "method": 3,
+  "name": "Quail predefined (LEK personas)",
+  "approach": "top-down",
+  "model": "qwen3-4b-fp8",
+  "seed": null,
+  "customers": {
+    "dev": 7000,
+    "test": 3000
+  },
+  "settings": {
+    "mode": "classify",
+    "method": 3,
+    "pilot": false,
+    "model": "qwen3-4b-fp8",
+    "role": "all",
+    "sample": 0,
+    "seed": 0,
+    "rows_sent": 10000,
+    "histories_cut": 19,
+    "max_words": 3000,
+    "keep_tags": false,
+    "prompt": null,
+    "personas": [
+      {
+        "label": "Budget Basics",
+        "description": "Value-minded and minimalist, this group keeps it simple. They opt for skincare that’s easy to understand, affordable, and familiar - without diving into trends or expertise. What matters most? Price, practicality, and a no-fuss routine. They stick to the basics and buy what they know, mainly in-store, driven by habit not hype."
+      },
+      {
+        "label": "Trusted Touch Ritualists",
+        "description": "These seasoned shoppers value comfort, trust, and sensorial satisfaction. Skincare is a moment of wellbeing, not experimentation. They’re deeply loyal to brands they know and prefer rich textures that feel good. Offline-first, emotionally grounded, and skeptical of online buzz - they keep things personal and familiar."
+      },
+      {
+        "label": "Feel-Good Explorers",
+        "description": "Skincare is emotional self-expression. This group wants to feel confident, radiant, and good in their skin. They discover new brands online, follow influencers, and value storytelling over science. Less focused on clinical performance, more on the feel-good factor - they build their routines to lift their mood, not just their glow."
+      },
+      {
+        "label": "Natural Integrity Seekers",
+        "description": "Thoughtful and discerning, these consumers choose brands that align with their values. Clean, safe, and natural ingredients are non-negotiables. They listen to pharmacists and experts, not TikTok. While they won’t shout about it, they are quietly loyal and guided by ethics, safety, and authenticity in every purchase."
+      },
+      {
+        "label": "Performance Pragmatists",
+        "description": "No fluff, just results. These buyers want visible performance at a price that makes sense. They don’t overcomplicate, and they don’t follow trends - instead, they trust brands that prove their worth. Loyal, functional, and realistic, they keep routines tight and spending in check."
+      },
+      {
+        "label": "Beauty and Personal Care Hackers",
+        "description": "Smart, savvy, and digitally driven, these young consumers optimize their routines like pros. They test, tweak, and learn online - blending performance, price, and convenience. Unafraid to experiment, they value results but also want deals. Their cart is curated across brands, channels, and formats."
+      },
+      {
+        "label": "Effortless Quality Enthusiasts",
+        "description": "This group seeks the sweet spot: high-quality skincare that works and feels good - without over-investing. They’re informed, selective, and motivated by both texture and results. Confident in their judgment, they shop omnichannel and build balanced routines that elevate without overwhelming."
+      },
+      {
+        "label": "Clinical Seekers",
+        "description": "For these consumers, skincare is serious. They pursue clinical-grade efficacy, research products deeply, and follow expert advice. Performance drives everything - from multi-step routines to service-based care. They are the highest spenders and the most educated, loyal to science over sentiment."
+      },
+      {
+        "label": "Not enough evidence",
+        "description": "The reviews are too short or generic to show any shopping motive, for example only 'great product', 'works fine' or 'five stars'."
+      }
+    ],
+    "label_order": "original",
+    "personas_file": "src/personas.json"
+  },
+  "steps": [
+    {
+      "step": "classify (all)",
+      "where": "modal-h100",
+      "wall_s": 86.15,
+      "boot_s": 31.67,
+      "boot_kind": "cold",
+      "fresh_tokens": 9499967,
+      "cached_tokens": 0,
+      "usd_inference": 0.094511913324051,
+      "usd_modal_estimate": 0.14429361864089965,
+      "ai_regions": 1,
+      "backend": "quail",
+      "customers": 10000
+    }
+  ],
+  "totals": {
+    "wall_s": 86.15,
+    "fresh_tokens": 9499967,
+    "cached_tokens": 0,
+    "usd_inference": 0.094511913324051,
+    "usd_modal_estimate": 0.14429361864089965,
+    "boot_s": 31.67
+  },
+  "created": "2026-12-05T17:51:05",
+  "code_commit": "47ecec5+changes",
+  "persona_counts": {
+    "Beauty and Personal Care Hackers": 20,
+    "Budget Basics": 24,
+    "Clinical Seekers": 2,
+    "Effortless Quality Enthusiasts": 7882,
+    "Feel-Good Explorers": 105,
+    "Natural Integrity Seekers": 111,
+    "Not enough evidence": 971,
+    "Performance Pragmatists": 746,
+    "Trusted Touch Ritualists": 139
+  },
+  "not_enough_evidence": 971,
+  "not_enough_evidence_share": 0.0971
+}

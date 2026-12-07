@@ -1,0 +1,34 @@
+[
+  {
+    "label": "CheapQualitySeekers",
+    "description": "Customers prioritize affordability and quality, seeking budget-friendly products that deliver excellent value, distinguishing them from higher-priced groups through their focus on cost-effective, high-performing items."
+  },
+  {
+    "label": "Value Seekers",
+    "description": "These customers prioritize affordability and effectiveness, seeking products that offer great value for money while maintaining quality, distinguishing them from higher-priced or more specialized groups."
+  },
+  {
+    "label": "ScentSeekers",
+    "description": "Customers who prioritize fragrance quality and longevity, seeking products that smell great and last long, distinguishing themselves by their strong preference for unique, lasting scents over other factors."
+  },
+  {
+    "label": "Nail Art Enthusiast",
+    "description": "Customers care about creative, durable, and easy-to-use nail products, buy for personal expression and versatility, and set themselves apart with a focus on artistic nail designs and high-quality, long-lasting materials."
+  },
+  {
+    "label": "StarRater",
+    "description": "Customers prioritize product quality and performance, often leaving detailed feedback and recommending products based on their effectiveness and value."
+  },
+  {
+    "label": "Precision Shaver Enthusiast",
+    "description": "Customers care about effective, comfortable shaving with advanced features, buy to replace traditional razors for a closer shave, and set apart by prioritizing performance and innovation over price."
+  },
+  {
+    "label": "Excelente Customer",
+    "description": "Customers prioritize quality and satisfaction, seeking products that meet or exceed expectations, often highlighting effectiveness, value, and positive experiences in their reviews."
+  },
+  {
+    "label": "Soothing Skin Care Enthusiast",
+    "description": "These customers prioritize gentle, effective skincare products that nourish and protect their skin, seeking out moisturizers and cleansers that are non-irritating and provide long-lasting hydration and comfort."
+  }
+]

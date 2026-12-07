@@ -1,0 +1,11 @@
+DataFusion:
+ProjectionExec: expr=[id@0 as user_id, persona@1 as persona]
+  CooperativeExec
+    ModelRegionExec: calls=[ai_classify], tables=[customers]
+
+model region:
+                                                 est. rows     rows      time   fresh tokens
+AiClassify: persona over c                                   10,000    86.1 s      9,499,967
+  rule=trie_tree, labels=9, label tokens=42
+  Scan: c                                           10,000   10,000   2.22 ms
+    tokens=2,530,015, mean_document_tokens=253

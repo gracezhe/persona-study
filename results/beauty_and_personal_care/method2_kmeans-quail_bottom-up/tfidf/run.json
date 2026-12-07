@@ -1,0 +1,79 @@
+{
+  "method": 2,
+  "name": "k-means + AI naming (tfidf)",
+  "approach": "bottom-up",
+  "model": "TF-IDF + SVD (100) + qwen3-4b-fp8",
+  "seed": 2026,
+  "customers": {
+    "dev": 7000,
+    "test": 3000
+  },
+  "settings": {
+    "k": 8,
+    "embed": "tfidf",
+    "members_per_cluster": "10 near centre + 10 random (dev)",
+    "words_per_member": 300,
+    "top_words": 15,
+    "name_prompt": "v3",
+    "prompt": "Above are the most frequent words of all 8 groups of Amazon beauty and personal care customers, found by clustering their reviews, followed by the most frequent words and 20 example customers of one of them, marked \"The group to name\". Name that group as a customer persona and describe it in 25 to 40 words: what these customers care about, why they buy, and what sets them apart from the other 7 groups. Answer in one line: start with a short persona name of 2 to 5 words that describes these customers, not a group number, then a colon, then the description. Do not use quotation marks. Write nothing else."
+  },
+  "steps": [
+    {
+      "step": "embed",
+      "where": "laptop",
+      "wall_s": 1.7408313751220703,
+      "boot_s": null,
+      "boot_kind": null,
+      "fresh_tokens": 0,
+      "cached_tokens": 0,
+      "usd_inference": 0.0,
+      "usd_modal_estimate": 0.0,
+      "fitted_on": "dev"
+    },
+    {
+      "step": "cluster",
+      "where": "laptop",
+      "wall_s": 0.820408821105957,
+      "boot_s": null,
+      "boot_kind": null,
+      "fresh_tokens": 0,
+      "cached_tokens": 0,
+      "usd_inference": 0.0,
+      "usd_modal_estimate": 0.0,
+      "fitted_on": "dev",
+      "test": "predict"
+    },
+    {
+      "step": "name clusters",
+      "where": "modal-h100",
+      "wall_s": 0.72,
+      "boot_s": 30.03,
+      "boot_kind": "cold",
+      "fresh_tokens": 37679,
+      "cached_tokens": 0,
+      "usd_inference": 0.0007854541347619999,
+      "usd_modal_estimate": 0.04503557147407532,
+      "ai_regions": 1
+    }
+  ],
+  "totals": {
+    "wall_s": 3.281240196228027,
+    "fresh_tokens": 37679,
+    "cached_tokens": 0,
+    "usd_inference": 0.0007854541347619999,
+    "usd_modal_estimate": 0.04503557147407532,
+    "boot_s": 30.03
+  },
+  "created": "2026-12-07T18:12:33",
+  "code_commit": "47ecec5+changes",
+  "checks": {
+    "clusters": 8,
+    "named": 8,
+    "parsed": 8,
+    "labels_distinct": true,
+    "description_words_min": 19,
+    "description_words_max": 30,
+    "name_pairs_sharing_key_word": []
+  },
+  "sql": "\n            SELECT g.id AS cluster, AI.MAP(g.text, 'Above are the most frequent words of all 8 groups of Amazon beauty and personal care customers, found by clustering their reviews, followed by the most frequent words and 20 example customers of one of them, marked \"The group to name\". Name that group as a customer persona and describe it in 25 to 40 words: what these customers care about, why they buy, and what sets them apart from the other 7 groups. Answer in one line: start with a short persona name of 2 to 5 words that describes these customers, not a group number, then a colon, then the description. Do not use quotation marks. Write nothing else.', 160) AS persona\n            FROM clusters g"
+}

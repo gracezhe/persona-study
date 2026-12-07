@@ -13,7 +13,8 @@ So test customers never shape the clusters, and the clusters can be scored on te
 Writes to results/<dataset>/method1_kmeans_bottom-up/<tfidf|minilm>/ (plus _seed<N> when
 --seed is not the study seed, 2026):
 
-    assignments.csv   user_id, role, cluster  (all customers, dev and test)
+    assignments.csv   user_id, role, persona ("Cluster 0".. "Cluster 7"), all customers
+    run.json          settings, seed, time per step (laptop, $0), see src/run_record.py
     clusters.md       per cluster: dev and test sizes, top words, 3 dev customers near the centre
     scores.csv        silhouette score on dev for each k tried
 
@@ -33,6 +34,7 @@ The functions can also be imported from a notebook: `from kmeans_baseline import
 """
 import argparse
 import csv
+import json
 import os
 import re
 import sys
@@ -44,6 +46,8 @@ from sklearn.decomposition import TruncatedSVD
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics import silhouette_score
 from sklearn.preprocessing import normalize
+
+import run_record  # src/run_record.py: the standard assignments.csv + run.json
 
 csv.field_size_limit(min(sys.maxsize, 2**31 - 1))
 TAG = re.compile(r"^\[[^\]]*\]\s*", re.M)
@@ -118,6 +122,33 @@ def describe_clusters(labels, X, words, tfidf, ids, texts, n_words=15, n_example
     return out
 
 
+def naming_input(labels, X, words, tfidf, ids, texts, seed, n_words=15, n_near=10, n_random=10,
+                 max_words=300):
+    """Method 2's input: per cluster, its top words and 20 member customers. Pass dev rows only.
+
+    Members: the n_near customers nearest the cluster centre plus n_random others drawn at
+    random (seeded), so the namer also sees customers far from the centre. Each history is
+    cut to its first max_words words. 20 / 10+10 / 300 are chosen settings, not derived
+    (wiki: Method 2; idea from BERTopic and Clio).
+    """
+    vocab = np.array(tfidf.get_feature_names_out())
+    rng = np.random.default_rng(seed)
+    out = []
+    for c in sorted(set(labels.tolist())):
+        members = np.where(labels == c)[0]
+        top = vocab[np.asarray(words[members].mean(axis=0)).ravel().argsort()[::-1][:n_words]]
+        centre = X[members].mean(axis=0)
+        near = members[np.argsort(-(X[members] @ centre))[:n_near]]
+        rest = np.setdiff1d(members, near)
+        rand = rng.choice(rest, size=min(n_random, len(rest)), replace=False)
+        out.append({"cluster": int(c), "size_dev": int(len(members)), "top_words": list(top),
+                    "members": [{"user_id": ids[i], "kind": kind,
+                                 "text": " ".join(texts[i].split()[:max_words])}
+                                for kind, idx in (("near centre", near), ("random", np.sort(rand)))
+                                for i in idx]})
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("customers_csv")
@@ -154,10 +185,17 @@ def main():
         w = csv.writer(f)
         w.writerow(["k", "silhouette_dev"])
         w.writerows((k, f"{s:.4f}") for k, s in scores.items())
-    with open(os.path.join(out, "assignments.csv"), "w", newline="", encoding="utf-8") as f:
-        w = csv.writer(f)
-        w.writerow(["user_id", "role", "cluster"])
-        w.writerows(zip(ids, roles.tolist(), labels.tolist()))
+    # the two standard files every method writes (src/run_record.py)
+    counts = run_record.write_assignments(out, {u: f"Cluster {c}" for u, c in zip(ids, labels.tolist())},
+                                          split_csv)
+    run_record.write_run(
+        out, method=1, name=f"k-means ({EMBED_FOLDERS[a.embed]})", approach="bottom-up",
+        model="all-MiniLM-L6-v2" if a.embed == "st" else "TF-IDF + SVD (100)", seed=a.seed,
+        settings={"k": best, "embed": a.embed, "fit_on": "dev", "tags_removed": True,
+                  "silhouette_dev": round(float(scores[best]), 4)},
+        steps=[run_record.laptop_step("embed", embed_s, fitted_on="dev"),
+               run_record.laptop_step("cluster", cluster_s, fitted_on="dev", test="predict")],
+        customers=counts)
 
     n_test = np.bincount(labels[~dev], minlength=best)
     dev_idx = np.where(dev)[0]
@@ -176,7 +214,10 @@ def main():
         L.append("")
     with open(os.path.join(out, "clusters.md"), "w", encoding="utf-8") as f:
         f.write("\n".join(L) + "\n")
-    print(f"wrote {out}: clusters.md, assignments.csv, scores.csv")
+    with open(os.path.join(out, "naming_input.json"), "w", encoding="utf-8") as f:
+        json.dump(naming_input(km.labels_, X[dev], words[dev], tfidf, [ids[i] for i in dev_idx],
+                               [texts[i] for i in dev_idx], a.seed), f, indent=1, ensure_ascii=False)
+    print(f"wrote {out}: clusters.md, assignments.csv, run.json, scores.csv, naming_input.json")
 
 
 if __name__ == "__main__":
