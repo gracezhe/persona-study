@@ -13,13 +13,18 @@
     "embed": "tfidf",
     "fit_on": "dev",
     "tags_removed": true,
-    "silhouette_dev": 0.0368
+    "silhouette_dev": 0.0368,
+    "top_words": 15,
+    "near_centre": 10,
+    "random_members": 10,
+    "max_words": 300,
+    "members_from": "dev"
   },
   "steps": [
     {
       "step": "embed",
       "where": "laptop",
-      "wall_s": 1.7408313751220703,
+      "wall_s": 1.927689552307129,
       "boot_s": null,
       "boot_kind": null,
       "fresh_tokens": 0,
@@ -31,7 +36,7 @@
     {
       "step": "cluster",
       "where": "laptop",
-      "wall_s": 0.820408821105957,
+      "wall_s": 0.8795523643493652,
       "boot_s": null,
       "boot_kind": null,
       "fresh_tokens": 0,
@@ -43,13 +48,13 @@
     }
   ],
   "totals": {
-    "wall_s": 2.5612401962280273,
+    "wall_s": 2.807241916656494,
     "fresh_tokens": 0,
     "cached_tokens": 0,
     "usd_inference": 0,
     "usd_modal_estimate": 0,
     "boot_s": 0
   },
-  "created": "2026-12-05T18:00:10",
-  "code_commit": "47ecec5+changes"
+  "created": "2026-12-08T15:37:37",
+  "code_commit": "eefef22+changes"
 }

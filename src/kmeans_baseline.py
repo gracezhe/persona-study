@@ -31,6 +31,18 @@ of each history.
 The [date | brand | $price | stars] tags are removed before embedding, as for every method.
 
 The functions can also be imported from a notebook: `from kmeans_baseline import embed`.
+
+Map of this file (search for the "=====" headings):
+
+    1. Shared settings and loading       customers + roles from split.csv, tags removed
+    2. Method 1: k-means                 embed, fit_kmeans, describe_clusters
+    3. Method 2's input                  naming_input: 20 example customers per cluster
+                                         (the naming itself runs on Quail: quail_personas.py
+                                         --mode name)
+    4. Command-line entry point (main)   runs 2 and 3 and writes the files
+
+Why Method 1 is in its own file: it runs on the laptop with scikit-learn, while the Quail
+methods run on a Modal GPU container that doesn't have scikit-learn.
 """
 import argparse
 import csv
@@ -49,11 +61,21 @@ from sklearn.preprocessing import normalize
 
 import run_record  # src/run_record.py: the standard assignments.csv + run.json
 
+# ============================================================================================
+# 1. SHARED SETTINGS AND LOADING
+# ============================================================================================
 csv.field_size_limit(min(sys.maxsize, 2**31 - 1))
-TAG = re.compile(r"^\[[^\]]*\]\s*", re.M)
+TAG =re.compile(r"^\[[^\]]*\]\s*", re.M)
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EMBED_FOLDERS = {"tfidf": "tfidf", "st": "minilm"}  # --embed value -> results subfolder
 STUDY_SEED = 2026  # Grace, 2026-12-05: seed 2026 for every method setting
+# How each cluster is described, for clusters.md and for Method 2's namer (naming_input).
+# Written into run.json, so Method 2 reads them from there instead of repeating them.
+# Chosen settings, not derived (wiki: design-evidence, Method 2).
+TOP_WORDS = 15        # most frequent words per cluster
+NEAR_CENTRE = 10      # example customers nearest the cluster centre
+RANDOM_MEMBERS = 10   # plus example customers drawn at random from the rest (seeded)
+MAX_WORDS = 300       # each example customer's history is cut to its first MAX_WORDS words
 
 
 def strip_tags(history):
@@ -76,6 +98,11 @@ def load_customers(path, split_csv):
     return ids, [strip_tags(r["history"]) for r in rows], np.array([roles[u] for u in ids])
 
 
+# ============================================================================================
+# 2. METHOD 1: K-MEANS
+# Turn each history into a vector (TF-IDF + SVD, or MiniLM), fit k-means on dev, describe
+# each cluster by its top words and the customers nearest its centre.
+# ============================================================================================
 def embed(texts, dev, method="tfidf", seed=0):
     """Return (X, tfidf, words) for all customers, fitting only on the dev rows.
 
@@ -108,7 +135,7 @@ def fit_kmeans(X_dev, ks, seed=0):
     return best, models[best], scores
 
 
-def describe_clusters(labels, X, words, tfidf, ids, texts, n_words=15, n_examples=3):
+def describe_clusters(labels, X, words, tfidf, ids, texts, n_words=TOP_WORDS, n_examples=3):
     """Per cluster: size, top words, examples nearest the centre. Pass dev rows only."""
     vocab = np.array(tfidf.get_feature_names_out())
     out = []
@@ -122,14 +149,19 @@ def describe_clusters(labels, X, words, tfidf, ids, texts, n_words=15, n_example
     return out
 
 
-def naming_input(labels, X, words, tfidf, ids, texts, seed, n_words=15, n_near=10, n_random=10,
-                 max_words=300):
-    """Method 2's input: per cluster, its top words and 20 member customers. Pass dev rows only.
+# ============================================================================================
+# 3. METHOD 2'S INPUT
+# What the Quail namer reads for each cluster. The naming step itself is in
+# quail_personas.py, section 4 (--mode name).
+# ============================================================================================
+def naming_input(labels, X, words, tfidf, ids, texts, seed, n_words=TOP_WORDS, n_near=NEAR_CENTRE,
+                 n_random=RANDOM_MEMBERS, max_words=MAX_WORDS):
+    """Method 2's input: per cluster, its top words and example customers. Pass dev rows only.
 
     Members: the n_near customers nearest the cluster centre plus n_random others drawn at
     random (seeded), so the namer also sees customers far from the centre. Each history is
-    cut to its first max_words words. 20 / 10+10 / 300 are chosen settings, not derived
-    (wiki: Method 2; idea from BERTopic and Clio).
+    cut to its first max_words words. Defaults: the constants at the top of this file
+    (idea from BERTopic and Clio).
     """
     vocab = np.array(tfidf.get_feature_names_out())
     rng = np.random.default_rng(seed)
@@ -149,6 +181,10 @@ def naming_input(labels, X, words, tfidf, ids, texts, seed, n_words=15, n_near=1
     return out
 
 
+# ============================================================================================
+# 4. COMMAND-LINE ENTRY POINT
+# `py src/kmeans_baseline.py <customers csv> [--embed st]` starts here.
+# ============================================================================================
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("customers_csv")
@@ -192,7 +228,11 @@ def main():
         out, method=1, name=f"k-means ({EMBED_FOLDERS[a.embed]})", approach="bottom-up",
         model="all-MiniLM-L6-v2" if a.embed == "st" else "TF-IDF + SVD (100)", seed=a.seed,
         settings={"k": best, "embed": a.embed, "fit_on": "dev", "tags_removed": True,
-                  "silhouette_dev": round(float(scores[best]), 4)},
+                  "silhouette_dev": round(float(scores[best]), 4),
+                  # how clusters are described (clusters.md, naming_input.json for Method 2)
+                  "top_words": TOP_WORDS, "near_centre": NEAR_CENTRE,
+                  "random_members": RANDOM_MEMBERS, "max_words": MAX_WORDS,
+                  "members_from": "dev"},
         steps=[run_record.laptop_step("embed", embed_s, fitted_on="dev"),
                run_record.laptop_step("cluster", cluster_s, fitted_on="dev", test="predict")],
         customers=counts)
